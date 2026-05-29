@@ -8,7 +8,7 @@
 
 // Asegúrate de que este archivo existe y tiene la última versión de tu código
 #include "../succintArray.h" 
-#include "succintArraySimple.h"
+#include "succintArraySimple.hpp"
 
 // ==========================================
 // UTILIDADES DE TIEMPO Y VISUALIZACIÓN
