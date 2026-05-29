@@ -1,0 +1,16 @@
+=====================
+Boost PDQSort
+Tiempo: 9768 ms
+Memoria usada: 68 KB
+=====================
+Boost Spreadsort
+Tiempo: 10711 ms
+Memoria usada: 60 KB
+=====================
+std::sort
+Tiempo: 17312 ms
+Memoria usada: 0 KB
+=====================
+SuccintArraysqrt
+Tiempo: 13045 ms
+Memoria usada: 654060 KB

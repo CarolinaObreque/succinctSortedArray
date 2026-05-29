@@ -1,0 +1,32 @@
+Cantidad de enteros: 1000000
+Memoria inicial: 1576 KB
+ Byte Width 4:
+   Total Partitions: 6
+Max: 4280437421
+   Byte Width 5:
+   Total Partitions: 100
+Max: 1099384904853
+   Byte Width 6:
+   Total Partitions: 924
+Max: 281474227985010
+   Byte Width 7:
+   Total Partitions: 234
+Max: 1466787154784606
+  
+========== RESULTADOS ==========
+Tiempo generar vector: 0.14747 s
+Memoria despues vector: 9496 KB
+
+Tiempo estructura comprimida: 0.252282 s
+Memoria final total: 16544 KB
+
+Memoria usada por estructura: 7048 KB
+Número de elementos en SuccintArray: 1000000
+Original Size: 8000000 bytes
+Succint  Size: 6372364 bytes
+Ratio: 79.6546%
+Total Elements: 1000000
+Total Size (Bytes): 6372364
+Bits per Element: 50.9789
+Bytes per Element: 6.37236
+================================
