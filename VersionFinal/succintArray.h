@@ -195,15 +195,15 @@ public:
             if (total_count == 0) continue;
 
             // S = sqrt(N) para balancear
-            size_t S = std::max(1UL, (size_t)std::sqrt(total_count));
-            size_t num_parts = (total_count + S - 1) / S;
+            //size_t S = std::max(1UL, (size_t)std::sqrt(total_count));
+            //size_t num_parts = (total_count + S - 1) / S;
 
             
-            //size_t num_parts =std::max(1UL, (size_t)std::log2(total_count));
+            size_t num_parts =std::max(1UL, (size_t)std::log2(total_count));
 
             // 2. Calcular el tamaño S de cada partición en base al número de partes
             //S = Techo(total_count / num_parts)
-            //size_t S = (total_count + num_parts - 1) / num_parts;
+            size_t S = (total_count + num_parts - 1) / num_parts;
 
             for (size_t i = 0; i < num_parts; ++i) {
                 // Cálculo de capacidad inicial + overhead
