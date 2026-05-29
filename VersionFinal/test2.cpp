@@ -5,7 +5,8 @@
 #include <cstring>
 #include <iomanip>
 
-#include "SuccintArray.h"
+//#include "SuccintArray.h"
+#include "modificaciones/succintArrayop.hpp"
 
 // ==========================================
 // 1. DEFINICIÓN DE UN TIPO DE 32 BYTES (256 Bits)
@@ -115,7 +116,7 @@ int main() {
 
     // 1. Generar Datos
     std::vector<UInt256> data;
-    size_t N = 1000000;
+    size_t N = 100;
     generar_datos_u256(data, N);
     
     // Agregar casos extremos manualmente
@@ -128,11 +129,13 @@ int main() {
 
     // 2. Construcción
     std::cout << "Construyendo SuccintArray...\n";
-    SuccintArray<UInt256> sa(data);
+    SuccintArraysqrt<UInt256> sa(data);
 
     size_t raw_size = data.size() * 32; // 32 bytes por elemento original
     size_t compressed_size = sa.size_in_bytes();
+    size_t tamano = sa.size();
 
+    std::cout << "Número de elementos en SuccintArray: " << tamano << "\n";
     std::cout << "Original Size: " << raw_size << " bytes\n";
     std::cout << "Succint  Size: " << compressed_size << " bytes\n";
     std::cout << "Ratio: " << (double)compressed_size / raw_size * 100.0 << "%\n";
@@ -148,16 +151,20 @@ int main() {
             ok = false;
             break;
         }
+        else{
+            std::cout << "encontrado en posicion " << sa.bbsearch(v) << ":  " << v << "\n";
+        }
     }
     if (ok) std::cout << "[OK] Todos los elementos encontrados.\n";
-
+ 
     // 4. Insertar y Borrar elemento gigante
     std::cout << "\nTest Dinámico (Insert/Erase)...\n";
     UInt256 mid_val; 
     std::memset(mid_val.data, 0xAA, 16); // Un valor de 16 bytes
 
     sa.insert(mid_val);
-    if (sa.bbsearch(mid_val) != -1) std::cout << "[OK] Insertado valor de 16 bytes.\n";
+    if (sa.bbsearch(mid_val) != -1) {std::cout << "[OK] Insertado valor de 16 bytes.\n";
+    std::cout << "valor insertado en posicion " << sa.bbsearch(mid_val) << ":  " << mid_val << "\n";}
     else std::cout << "[FAIL] Falló inserción.\n";
 
     sa.erase(mid_val);
