@@ -3,8 +3,8 @@
 #include <cassert>
 
 #include <sdsl/int_vector.hpp>
-#include "succintArray.h"
-
+//#include "succintArray.h"
+#include "modificaciones/succintArrayop.hpp"
 // Función auxiliar para imprimir colores en la terminal (opcional)
 void print_header(const std::string& msg) {
     std::cout << "\n\033[1;34m=== " << msg << " ===\033[0m\n";
@@ -64,7 +64,7 @@ int main() {
     // --- TEST 1: Construcción y Lógica de "Paso 1 y 2" ---
     print_header("Test 1: Construcción (Buckets y Compresión)");
     
-    SuccintArray<uint64_t> sa(data);
+    SuccintArraysqrt<uint64_t> sa(data);
     // Llamada explícita al nuevo sort con tu lógica
 
     
