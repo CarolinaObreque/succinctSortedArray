@@ -41,7 +41,6 @@ int main() {
     
     std::vector<uint64_t> data(100);
     
-    
 
     // 8 Bytes (Números muy grandes)
     generar_uniforme(data, 12345);
@@ -119,13 +118,13 @@ int main() {
     std::cout << "Lookup del valor insertado: " << v << "\n";
     
     std::cout << "Borrando valor: " << new_val << "...\n";
-    sa.erase(new_val);
+    sa.delete_value(new_val);
 
     if (sa.bbsearch(new_val) == -1) {
         print_success("Valor borrado correctamente (ya no se encuentra).");
     }
     sa.debug_print();
-    sa.erase(0);
+    sa.delete_value(0);
 
     // --- TEST 4: Verificación de Lookup por índice global ---
     // Nota: SimpleBuckets reordena los elementos por tamaño de bucket.

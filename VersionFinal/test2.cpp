@@ -167,7 +167,7 @@ int main() {
     std::cout << "valor insertado en posicion " << sa.bbsearch(mid_val) << ":  " << mid_val << "\n";}
     else std::cout << "[FAIL] Falló inserción.\n";
 
-    sa.erase(mid_val);
+    sa.delete_value(mid_val);
     if (sa.bbsearch(mid_val) == -1) std::cout << "[OK] Borrado valor de 16 bytes.\n";
     else std::cout << "[FAIL] Falló borrado.\n";
 
