@@ -9,6 +9,7 @@
 #include <cmath>   // sqrt
 #include <stdexcept>
 
+
 template <typename T>
 
 class SuccintArraysqrt {
@@ -21,11 +22,11 @@ private:
     // =========================================================
     struct Partition {
         uint8_t* data = nullptr; // Puntero al arreglo de bytes
-        uint32_t count = 0;      // Elementos lógicos (usados)
-        uint32_t capacity = 0;   // Capacidad física (slots)
+        size_t count = 0;      // Elementos lógicos (usados)
+        size_t capacity = 0;   // Capacidad física (slots)
         uint8_t width = 0;       // Ancho en bytes de cada elemento
         size_t start_index = 0;
-        Value max_val = 0;    // Router: Valor máximo en esta partición
+        Value max_val{};    // Router: Valor máximo en esta partición
 
         // Constructores
         Partition() = default;
@@ -147,8 +148,7 @@ private:
     // =========================================================
     
     // Mapa: Ancho de byte -> Lista de Particiones
-    std::map<uint8_t, std::vector<Partition>> buckets_;
-
+    std::array<std::vector<Partition>, 33> buckets_;
     // Modificación en SuccintArraysqrt.hpp dentro de la clase, sección private:
 
     static uint8_t bytes_needed_for_value(const T& v) {
@@ -184,15 +184,20 @@ public:
     SuccintArraysqrt() = default;
  
     // CONSTRUCTOR desde vector: Construye particiones, llena sucio y ordena al final
-    SuccintArraysqrt(const std::vector<Value> &items, double overhead_factor = OVERHEAD_FACTOR, int8_t mode = 0) {
+    SuccintArraysqrt(const std::vector<Value> &items, double overhead_factor = OVERHEAD_FACTOR,bool mode = 0) {
         // 1. Contar frecuencias
-        std::map<uint8_t, size_t> counts;
+        //std::map<uint8_t, size_t> counts;
+        if (items.empty()) return; // Manejar caso vacío
+        std::array<size_t, 33> counts = {};
         for (const auto &v : items) counts[bytes_needed_for_value(v)]++;
 
         // 2. Crear estructura de particiones (Esqueleto)
-        std::map<uint8_t, size_t> current_part_idx;
+        //std::map<uint8_t, size_t> current_part_idx;
+        std::array<size_t, 33> current_part_idx = {};
 
-        for (auto const& [bytes, total_count] : counts) {
+        //for (auto const& [bytes, total_count] : counts) {
+        for (uint8_t bytes = 1; bytes <= 32; ++bytes) {
+            size_t total_count = counts[bytes];
             if (total_count == 0) continue;
             
             size_t num_parts;
@@ -212,9 +217,7 @@ public:
             for (size_t i = 0; i < num_parts; ++i) {
                 // Cálculo de capacidad inicial + overhead
                 size_t items_in_part = std::min(S, total_count - (i * S));
-                size_t cap = items_in_part + (size_t)(items_in_part * overhead_factor);
-                if (cap < items_in_part + 2) cap = items_in_part + 2;
-
+                size_t cap = std::max(items_in_part + (size_t)(items_in_part * overhead_factor), items_in_part + 1);
                 buckets_[bytes].emplace_back(cap, bytes);
             }
             current_part_idx[bytes] = 0;
@@ -224,6 +227,7 @@ public:
         for (const auto &v : items) {
             uint8_t b = bytes_needed_for_value(v);
             auto &parts = buckets_[b];
+            if(parts.empty()) continue; // Debería ser raro, pero por seguridad
             size_t &idx = current_part_idx[b];
 
             // Si la partición actual se llenó (lógicamente, no completa), avanzar
@@ -231,7 +235,7 @@ public:
                 if (idx < parts.size() - 1) idx++;
                 else {
                     // en caso de overflow no calculado, resize de emergencia
-                    size_t new_cap = parts[idx].capacity * 1.5;
+                    size_t new_cap = std::max(parts[idx].capacity * 2, parts[idx].capacity + 4);
                     parts[idx].resize(new_cap);
                 }
             }
@@ -251,20 +255,25 @@ public:
         size_t current_global_offset = 0; 
         std::vector<Value> buffer; // 1. Declarar afuera
 
-        for (auto &pair : buckets_) {
-            uint8_t width = pair.first;
-            auto &parts = pair.second;
-            if (parts.empty()) continue;
+        //for (auto &pair : buckets_) {
+        //    uint8_t width = pair.first;
+        //    auto &parts = pair.second;
+        //    if (parts.empty()) continue;
             // A. Recolectar todo a un buffer temporal
+        //    size_t total_items = 0;
+        //    for(const auto &p : parts) total_items += p.count;
+        for (uint8_t width = 1; width <= 32; ++width) {
+            auto &parts = buckets_[width];
+            if (parts.empty()) continue;
             size_t total_items = 0;
             for(const auto &p : parts) total_items += p.count;
-
             buffer.clear(); // 2. Limpiar (mantiene la capacidad si es suficiente)
             if (buffer.capacity() < total_items) {
                 buffer.reserve(total_items); // Solo realoca si crece
             }
 
             for(const auto &p : parts) {
+
                 for(size_t i = 0; i < p.count; ++i) buffer.push_back(p.get(i));
             }
 
@@ -336,8 +345,11 @@ public:
     // --- LOOKUP ---
     Value lookup(size_t index) const {
         size_t accumulated = 0;
-        for (const auto &pair : buckets_) {
-            for (const auto &p : pair.second) {
+        //for (const auto &pair : buckets_) {
+        //    for (const auto &p : pair.second) {
+        for (uint8_t width = 1; width <= 32; ++width) {
+            const auto &parts = buckets_[width];
+            for (const auto &p : parts) {
                 if (index < accumulated + p.count) {
                     return p.get(index - accumulated);
                 }
@@ -388,15 +400,14 @@ public:
             // Si es la primera partición de este bucket, calcular su offset inicial
             // basado en el final del bucket anterior.
             size_t prev_offset = 0;
-            
-            // Buscamos el bucket anterior más cercano
-            auto it_current = buckets_.find(b);
-            if (it_current != buckets_.begin()) {
-                auto it_prev = std::prev(it_current);
-                // El offset es: start_index de la última partición + su count
-                if (!it_prev->second.empty()) {
-                    const auto& last_p = it_prev->second.back();
+
+            // buscar bucket anterior no vacío
+            for (int prev_b = b - 1; prev_b >= 1; --prev_b) {
+                const auto &prev_parts = buckets_[prev_b];
+                if (!prev_parts.empty()) {
+                    const auto &last_p = prev_parts.back();
                     prev_offset = last_p.start_index + last_p.count;
+                    break;
                 }
             }
             parts[0].start_index = prev_offset;
@@ -433,116 +444,77 @@ public:
 
     // --- ERASE (ELIMINAR) ---
     void delete_value(Value v) {
-        uint8_t b = bytes_needed_for_value(v);
-        
-        // Si no existe bucket para este ancho de byte, no hay nada que borrar
-        auto it_bucket = buckets_.find(b);
-        if (it_bucket == buckets_.end()) return;
-        auto &parts = it_bucket->second;
-        if (bbsearch(v) == -1) return; // No existe el valor
-        // Iteramos sobre las particiones
-        // (Podríamos usar búsqueda binaria sobre los max_val, pero iterar es rápido por caché)
-        for (size_t p_idx = 0; p_idx < parts.size(); ++p_idx) {
-            auto &p = parts[p_idx];
+    uint8_t b = bytes_needed_for_value(v);
 
-            // 1. Skip Rápido: Si la partición está vacía, ignorar (y quizás borrar)
-            if (p.count == 0) continue;
+    auto &parts = buckets_[b];
+    if (parts.empty()) return;
 
-            // 2. Optimization: Si v > max_val, definitivamente no está aquí.
-            if (v > p.max_val) continue;
+    //if (bbsearch(v) == -1) return;
 
-            // 3. Optimization: Si v < primer elemento, ya nos pasamos (porque están ordenadas)
-            //    Significa que el valor no existe en la estructura.
-            if (v < p.get(0)) return; 
+    for (size_t p_idx = 0; p_idx < parts.size(); ++p_idx) {
+        auto &p = parts[p_idx];
 
-            // 4. Búsqueda Binaria Local (Lower Bound) para encontrar el índice
-            size_t L = 0;
-            size_t R = p.count;
-            
-            while (L < R) {
-                size_t mid = L + (R - L) / 2;
-                if (p.get(mid) < v) {
-                    L = mid + 1;
-                } else {
-                    R = mid;
-                }
-            }
+        if (p.count == 0) continue;
+        if (v > p.max_val) continue;
+        if (v < p.get(0)) return;
 
-            // L es ahora el índice del primer elemento >= v
-            if (L < p.count && p.get(L) == v) {
-                // ¡ENCONTRADO!
-                
-                // A. Borrar físicamente (mueve memoria a la izquierda)
-                p.erase_at(L);
+        size_t L = 0, R = p.count;
 
-                // B. Actualizar Metadatos (max_val)
-                if (L == p.count && p.count > 0) { 
-                    p.max_val = p.get(p.count - 1);
-                }
+        while (L < R) {
+            size_t mid = L + (R - L) / 2;
+            if (p.get(mid) < v) L = mid + 1;
+            else R = mid;
+        }
 
-                // C. Manejo de Offsets y Garbage Collection
-                if (p.count > 0) {
-                    // CASO 1: La partición sigue viva
-                    // Solo actualizamos offsets desde esta partición en adelante
+        if (L < p.count && p.get(L) == v) {
+
+            p.erase_at(L);
+
+            if (p.count > 0 && L == p.count)
+                p.max_val = p.get(p.count - 1);
+
+            if (p.count > 0) {
+                update_offsets_from(b, p_idx);
+            } else {
+                size_t start_of_deleted = p.start_index;
+
+                parts.erase(parts.begin() + p_idx);
+
+                if (p_idx < parts.size()) {
+                    parts[p_idx].start_index = start_of_deleted;
                     update_offsets_from(b, p_idx);
                 } else {
-                    // CASO 2: La partición quedó vacía y la vamos a eliminar
-                    // Necesitamos saber el offset donde empezaba esta partición eliminada
-                    // para asignárselo a la que tomará su lugar.
-                    size_t start_of_deleted = p.start_index;
+                    if (p_idx > 0) {
+                        update_offsets_from(b, p_idx - 1);
+                    } else {
+                        size_t accumulated = start_of_deleted;
 
-                    // Eliminar del vector (esto mueve las siguientes particiones a la izquierda)
-                    
-                    parts.erase(parts.begin() + p_idx);
+                        for (uint8_t next_b = b + 1; next_b <= 32; ++next_b) {
+                            auto &next_parts = buckets_[next_b];
 
-                    // Si quedan particiones en este bucket después de borrar
-                    if (p_idx < parts.size()) {
-                        // La partición que estaba en [p_idx+1] ahora está en [p_idx]
-                        // Le asignamos el start_index que dejó libre la eliminada
-                        parts[p_idx].start_index = start_of_deleted;
-                        
-                        // Y actualizamos desde ahí hacia adelante
-                        update_offsets_from(b, p_idx);
-                    } 
-                    // Si borramos la ÚLTIMA del bucket, o el bucket quedó vacío
-                    else {
-                        // Si era la última, necesitamos actualizar desde el SIGUIENTE bucket
-                        // Pero update_offsets_from requiere un índice válido en el bucket actual.
-                        // TRUCO: Si p_idx > 0, actualizamos desde la anterior.
-                        if (p_idx > 0) {
-                            update_offsets_from(b, p_idx - 1);
-                        } else {
-                            // El bucket quedó vacío.
-                            // Podríamos borrar el bucket del mapa, o simplemente
-                            // actualizar los siguientes buckets pasándoles el offset base de este bucket.
-                            // Lo más simple aquí es llamar a una actualización desde el siguiente bucket.
-                             
-                            auto it_next = std::next(it_bucket);
-                            size_t accumulated = start_of_deleted; // Ya que count es 0
-                            
-                            for (; it_next != buckets_.end(); ++it_next) {
-                                for (auto &next_p : it_next->second) {
-                                    next_p.start_index = accumulated;
-                                    accumulated += next_p.count;
-                                }
+                            for (auto &next_p : next_parts) {
+                                next_p.start_index = accumulated;
+                                accumulated += next_p.count;
                             }
                         }
                     }
                 }
-                return; // Elemento eliminado, terminamos.
             }
+            return;
         }
     }
+}
 
     // --- SEARCH BINARIA OPTIMIZADA ---
     std::ptrdiff_t bbsearch(Value v) const {
         uint8_t b = bytes_needed_for_value(v);
         
         // 1. Verificar si existe el bucket
-        auto it_bucket = buckets_.find(b);
-        if (it_bucket == buckets_.end()) return -1;
+        //auto it_bucket = buckets_.find(b);
+        //if (it_bucket == buckets_.end()) return -1;
         
-        const auto &parts = it_bucket->second;
+        //const auto &parts = it_bucket->second;
+        const auto &parts = buckets_[b];
         if (parts.empty()) return -1;
 
         // 2. Chequeo rápido de límites globales
@@ -565,7 +537,7 @@ public:
         // ---------------------------------------------------------
         size_t L = 0;
         size_t R = p.count;
-        size_t local_idx = -1; 
+        size_t local_idx = SIZE_MAX; 
 
         while (L < R) {
             size_t mid = L + (R - L) / 2;
@@ -580,7 +552,7 @@ public:
             }
         }
 
-        if (local_idx == -1) return -1; 
+        if (local_idx == SIZE_MAX) return -1;
 
         // ---------------------------------------------------------
         // OPTIMIZACIÓN 3: Cálculo de Offset O(1)
@@ -615,18 +587,36 @@ public:
     // Info
     size_t size() const {
         size_t s = 0;
-        for (const auto &pair : buckets_) {
-            for (const auto &p : pair.second) s += p.count;
+        //for (const auto &pair : buckets_) {
+        //    for (const auto &p : pair.second) s += p.count;
+       // }
+       for (uint8_t width = 1; width <= 32; ++width) {
+            const auto &parts = buckets_[width];
+            for (const auto &p : parts) s += p.count;
         }
         return s;
     }
 
     size_t size_in_bytes() const {
         size_t total = 0;
-        for (const auto &pair : buckets_) {
-            for (const auto &p : pair.second) total += p.size_bytes();
+        //for (const auto &pair : buckets_) {
+        //    for (const auto &p : pair.second) total += p.size_bytes();
+        for (uint8_t width = 1; width <= 32; ++width) {
+            const auto &parts = buckets_[width];
+            for (const auto &p : parts) total += p.size_bytes();
         }
         return total + sizeof(*this); // Aprox
+    }
+
+    size_t size_in_bytes_exact() const {
+        size_t total = 0;
+        //for (const auto &pair : buckets_) {
+        //    for (const auto &p : pair.second) total += p.size_bytes();
+        for (uint8_t width = 1; width <= 32; ++width) {
+            const auto &parts = buckets_[width];
+            for (const auto &p : parts) total += p.count * p.width;
+        }
+        return total;
     }
 
     //auto& buckets() const {
@@ -638,10 +628,17 @@ public:
 
     void debug_print() const {
         std::cout << "SuccintArraysqrt Stats: " << size() << " elements.\n";
-        for (const auto &pair : buckets_) {
-            std::cout << " Byte Width " << (int)pair.first << ": " << pair.second.size() << " partitions\n";
-            int p_id = 0;
-            for (const auto &p : pair.second) {
+        //for (const auto &pair : buckets_) {
+        //    std::cout << " Byte Width " << (int)pair.first << ": " << pair.second.size() << " partitions\n";
+        //    int p_id = 0;
+        //    for (const auto &p : pair.second) {
+        for (size_t width = 0; width < buckets_.size(); ++width) {
+            const auto& parts = buckets_[width];
+            if (parts.empty()) continue; // Ignorar buckets vacíos (el map no los tenía)
+            
+            std::cout << " Byte Width " << (int)width << ": " << parts.size() << " partitions\n";
+            int p_id= 0;
+            for (const auto &p : parts) {
                 std::cout << "   [Part " << p_id++ << "] " << p.count << "/" << p.capacity 
                           << " (Max: " << p.max_val << ")\n";
                         if (p.count < 10)
@@ -653,27 +650,39 @@ public:
     }
  
     void debug_print_partitions() const {
-        for (const auto &pair : buckets_) {
-            std::cout << " Byte Width " << (int)pair.first << ":\n";
-            int p_id = 0;
-            std::cout << "   Total Partitions: " << pair.second.size() << "\n";
+        //for (const auto &pair : buckets_) {
+            //std::cout << " Byte Width " << (int)pair.first << ":\n";
+            //int p_id = 0;
+            //std::cout << "   Total Partitions: " << pair.second.size() << "\n";
             //std::cout << "Max: " << pair.second.back().max_val << "\n  ";
             
+        //}
+        for (size_t width = 0; width < buckets_.size(); ++width) {
+            const auto& parts = buckets_[width];
+            if (parts.empty()) continue; // Ignorar buckets vacíos (el map no los tenía)
+            
+            std::cout << " Byte Width " << (int)width << ":\n";
+            int p_id= 0;
+            std::cout << "   Total Partitions: " << parts.size() << "\n";
+            std::cout << "Max: " << parts.back().max_val << "\n  ";
         }
     }
 
     void debug_stats() const {
         size_t total_elements = size();
         size_t total_bytes = size_in_bytes();
+        size_t exact_bytes = size_in_bytes_exact();
         //  es 0 si no hay elementos, para evitar división por cero
         if(total_elements == 0) {
             std::cout << "Total Elements: 0\n";
-            std::cout << "Total Size (Bytes): " << total_bytes << "\n";
+            std::cout << "Total Size con espacio extra (Bytes): " << total_bytes << "\n";
+            std::cout << "Total Size exacta (Bytes): " << exact_bytes << "\n";
             return;
         }
-        double bits_per_element = (total_bytes * 8.0) / total_elements;
+        double bits_per_element = (exact_bytes * 8.0) / total_elements;
         std::cout << "Total Elements: " << total_elements << "\n";
-        std::cout << "Total Size (Bytes): " << total_bytes << "\n";
+        std::cout << "Total Size con espacio extra (Bytes): " << total_bytes << "\n";
+        std::cout << "Total Size exacta (Bytes): " << exact_bytes << "\n";
         std::cout << "Bits per Element: " << bits_per_element << "\n";
         std::cout << "Bytes per Element: " << bits_per_element / 8.0 << "\n";
     }
@@ -681,31 +690,26 @@ public:
 
     private:
     void update_offsets_from(uint8_t width, size_t part_idx) {
-        auto it_bucket = buckets_.find(width);
-        if (it_bucket == buckets_.end()) return;
+        auto &parts = buckets_[width];
+        if (parts.empty()) return;
 
-        auto &parts = it_bucket->second;
-        
-        // 1. Validar índice (por seguridad)
+        // Validación
         if (part_idx >= parts.size()) return;
 
-        // 2. Calcular el punto de partida para los siguientes
-        // La partición 'part_idx' NO cambia su inicio (start_index), 
-        // pero sí cambia dónde terminan ella y empiezan las siguientes.
+        // Punto de partida
         size_t accumulated = parts[part_idx].start_index + parts[part_idx].count;
 
-        // 3. Actualizar el resto de particiones en ESTE mismo bucket
+        // 1. Actualizar resto del bucket actual
         for (size_t i = part_idx + 1; i < parts.size(); ++i) {
             parts[i].start_index = accumulated;
             accumulated += parts[i].count;
         }
 
-        // 4. Propagar el cambio a los SIGUIENTES buckets (width + 1, etc.)
-        // Usamos std::next para ir al iterador siguiente en el mapa
-        auto it_next = std::next(it_bucket);
-        
-        for (; it_next != buckets_.end(); ++it_next) {
-            for (auto &p : it_next->second) {
+        // 2. Propagar a buckets siguientes
+        for (uint8_t next_w = width + 1; next_w <= 32; ++next_w) {
+            auto &next_parts = buckets_[next_w];
+
+            for (auto &p : next_parts) {
                 p.start_index = accumulated;
                 accumulated += p.count;
             }
