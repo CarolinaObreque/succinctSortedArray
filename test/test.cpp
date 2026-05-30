@@ -9,7 +9,9 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
-#include "../VersionFinal/modificaciones/succintArrayop.hpp"
+//#include "../VersionFinal/modificaciones/succintArrayop.hpp"
+
+#include "../include/SuccinctArray.hpp"
 using namespace std;
 
 // ======================================================
@@ -213,7 +215,7 @@ int main()
             estructura.insertar(x);
         }
     */
-   SuccintArraysqrt<long long int> sa(datos);
+   SuccinctArray<long long int> sa(datos);
 
     auto finCompresion =
         chrono::high_resolution_clock::now();
@@ -283,6 +285,12 @@ int main()
 
     sa.debug_stats();
     cout << "================================" << endl;
+
+    vector<long long int> datos2 = {};
+    std::cout << "tamaño del vector de ints: " << datos2.size() << "\n";
+    std::cout << "tamaño del vector de ints en bytes: " << datos2.capacity() * sizeof(long long int) << " bytes\n";
+    SuccinctArray<long long int> sa2(datos2);
+    sa2.debug_stats();
 
     return 0;
 }

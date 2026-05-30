@@ -1,4 +1,4 @@
-# succintArray
+# SuccintArray
 
 ## Descripción
 
@@ -89,8 +89,10 @@ Este espacio adicional permite:
 ### Complejidad típica
 
 * Acceso dentro de bucket: **O(√N)**
+* Búsqueda global: **O(log B + √N)**
 * Inserción amortizada: eficiente gracias al espacio libre
 * Reorganización: ocasional (cuando se llena una partición)
+
 
 ---
 
@@ -137,7 +139,7 @@ Bucket (size N bytes)
 ### Incluir la librería
 
 ```cpp
-#include "modificaciones/succintArrayop.hpp"
+#include "include/SuccintArray.hpp"
 ```
 
 
@@ -145,7 +147,7 @@ Bucket (size N bytes)
 
 se puede construir a partir de un vector data
 ```cpp
-SuccintArraysqrt<uint64_t> sa(data);
+SuccintArray<uint64_t> sa(data);
 ```
 
 ### Búsqueda
@@ -203,3 +205,15 @@ No útil cuando:
 * Todos los datos tienen tamaño fijo
 * La memoria no es un problema
 
+
+## Trade-offs
+
+Ventajas:
+- Reducción significativa de memoria en datos donde los elementos no ocupan los mismos bytes
+- Buen rendimiento en operaciones dinámicas
+- Mejor locality que estructuras dispersas
+
+Desventajas:
+- Mayor complejidad de implementación
+- Overhead adicional por particiones
+- No óptimo para datos uniformes

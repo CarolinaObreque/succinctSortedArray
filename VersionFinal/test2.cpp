@@ -6,7 +6,8 @@
 #include <iomanip>
 
 //#include "SuccintArray.h"
-#include "modificaciones/succintArrayop.hpp"
+//#include "modificaciones/succintArrayop.hpp"
+#include "../include/SuccinctArray.hpp"
 
 // ==========================================
 // 1. DEFINICIÓN DE UN TIPO DE 32 BYTES (256 Bits)
@@ -129,7 +130,7 @@ int main() {
 
     // 2. Construcción
     std::cout << "Construyendo SuccintArray...\n";
-    SuccintArraysqrt<UInt256> sa(data);
+    SuccinctArray<UInt256> sa(data);
 
     size_t raw_size = data.size() * 32; // 32 bytes por elemento original
     size_t compressed_size = sa.size_in_bytes();
