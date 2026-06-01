@@ -77,4 +77,27 @@ void radixSort(std::vector<T>& arr, uint8_t num_bytes) {
         }
     }
 
+using ulong = unsigned long;
+template <typename T>
+inline T decode_bitstream(
+    ulong* X,
+    ulong i,
+    uint8_t b
+) {
+    T value = 0;
+
+    for (uint8_t j = 0; j < b; j++) {
+
+        ulong bit_pos = i * b + j;
+
+        ulong word = X[bit_pos / 64];
+        uint8_t offset = bit_pos % 64;
+
+        ulong bit = (word >> offset) & 1ULL;
+
+        value |= (bit << j);
+    }
+
+    return value;
+}
 }

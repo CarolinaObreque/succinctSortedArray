@@ -23,8 +23,12 @@ struct Partition {
             data = nullptr;
         }
     };
+    
+    Partition(const Partition& other);
+    Partition& operator=(const Partition& other);
 
     /// Regla de los 5: Constructor de Movimiento (Vital para std::vector<Partition>)
+    
     Partition(Partition&& other) noexcept;
 
     // Regla de los 5: Asignación por Movimiento
@@ -46,6 +50,9 @@ struct Partition {
     bool is_full() const { return count >= capacity; }
     // Obtener el tamaño en bytes ocupado por la partición
     size_t size_bytes() const { return count * width; }
+    // Obtener el espacio en bytes total ocupado por la partición incluyendo metadata
+    size_t total_bytes() const { return sizeof(*this) + (capacity * width); }
+
 
 };
 #include "Partition_impl.hpp"

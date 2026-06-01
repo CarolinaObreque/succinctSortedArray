@@ -291,6 +291,12 @@ int main()
     std::cout << "tamaño del vector de ints en bytes: " << datos2.capacity() * sizeof(long long int) << " bytes\n";
     SuccinctArray<long long int> sa2(datos2);
     sa2.debug_stats();
+    sa2.insert(42);
+    sa2.debug_stats();
+    sa2.insert(100);
+    sa2.insert(200);
+    sa2.insert(20);
+    sa2.debug_stats();
 
     return 0;
 }

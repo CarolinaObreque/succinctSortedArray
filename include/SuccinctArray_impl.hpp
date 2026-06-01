@@ -66,10 +66,132 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
             p.set(p.count, v);
             p.count++;
         }
-
         // 4. Ordenar la particion  y establecer max_val
         this->sort(overhead_factor);
     }
+
+template<typename T>
+template<typename U>
+SuccinctArray<T>::SuccinctArray(const SuccinctArray<U>& other) { 
+    for (uint8_t width = 1; width <= 32; ++width) {
+        const auto& other_parts = other.buckets()[width];
+        auto& new_parts = buckets_[width];
+
+        for (const auto& p : other_parts) {
+            Partition<T> new_p(p.capacity, p.width);
+            new_p.count = p.count;
+            new_p.start_index = p.start_index;
+            new_p.max_val = p.max_val;
+
+            if (p.data) {
+                new_p.data = new uint8_t[p.capacity * p.width];
+                std::memcpy(new_p.data, p.data, p.capacity * p.width);
+            }
+            new_parts.push_back(std::move(new_p));
+        }
+    }  
+}
+
+
+template<typename T>
+SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_factor, bool mode) {
+    if (n == 0) return;
+
+    std::array<size_t, 33> counts = {};
+    std::array<size_t, 33> current_part_idx = {};
+
+    // =====================================================
+    // 1. PRIMER PASO: solo contar (sin almacenar)
+    // =====================================================
+
+    for (ulong i = 0; i < n; i++) {
+        T value = utils::decode_bitstream<T>(X, i, b);
+        uint8_t bytes = utils::bytes_needed_for_value(value);
+        counts[bytes]++;
+    }
+
+    // =====================================================
+    // 2. CREAR BUCKETS (igual que constructor vector)
+    // =====================================================
+
+    for (uint8_t bytes = 1; bytes <= 32; ++bytes) {
+
+        size_t total_count = counts[bytes];
+        if (total_count == 0) continue;
+
+        size_t num_parts;
+        size_t S;
+
+        if (mode == 1) {
+            num_parts = std::max(1UL, (size_t)std::log2(total_count));
+            S = (total_count + num_parts - 1) / num_parts;
+        } else {
+            S = std::max(1UL, (size_t)std::sqrt(total_count));
+            num_parts = (total_count + S - 1) / S;
+        }
+
+        for (size_t i = 0; i < num_parts; ++i) {
+
+            size_t items_in_part =
+                std::min(S, total_count - (i * S));
+
+            size_t cap =
+                std::max(
+                    items_in_part +
+                    (size_t)(items_in_part * overhead_factor),
+                    items_in_part + 1
+                );
+
+            buckets_[bytes].emplace_back(cap, bytes);
+        }
+
+        current_part_idx[bytes] = 0;
+    }
+
+    // =====================================================
+    // 3. SEGUNDO PASO:  (INSERT DIRECTO)
+    // =====================================================
+
+    std::array<size_t, 33> inserted = {};
+
+    for (ulong i = 0; i < n; i++) {
+
+        T value = utils::decode_bitstream<T>(X, i, b);
+        uint8_t bytes = utils::bytes_needed_for_value(value);
+        auto &parts = buckets_[bytes];
+
+        if (parts.empty()) continue;
+
+        size_t &idx = current_part_idx[bytes];
+
+        //Partition<T> &p = parts[idx];
+        // avanzar si está lleno
+        if (parts[idx].is_full()) {
+
+            if (idx < parts.size() - 1) {
+                idx++;
+            } else {
+                size_t new_cap =
+                    std::max(
+                        parts[idx].capacity * 2,
+                        parts[idx].capacity + 4
+                    );
+
+                parts[idx].resize(new_cap);
+            }
+        }
+        Partition<T> &p = parts[idx];
+        p.set(p.count, value);
+        p.count++;
+        inserted[bytes]++;
+    }
+
+    // =====================================================
+    // 4. ORDEN FINAL (igual que tu diseño original)
+    // =====================================================
+
+    this->sort(overhead_factor);
+}
 
 
 // --- ORDENAR Y DISTRIBUIR ---
@@ -143,29 +265,7 @@ void SuccinctArray<T>::sort(double overhead_factor) {
 }
 
 
-template<typename T>
-template<typename U>
-SuccinctArray<T>::SuccinctArray(const SuccinctArray<U>& other) {
-        for(const auto& pair : other.buckets()) {
-            uint8_t width = pair.first;
-            const auto& other_parts = pair.second;
-            auto& new_parts = buckets_[width];
 
-            for (const auto& p : other_parts) {
-                Partition<T> new_p(p.capacity, p.width);
-                new_p.count = p.count;
-                new_p.start_index = p.start_index;
-                new_p.max_val = p.max_val;
-
-                if (p.data) {
-                    new_p.data = new uint8_t[p.capacity * p.width];
-                    std::memcpy(new_p.data, p.data, p.capacity * p.width);
-                }
-                new_parts.push_back(std::move(new_p));
-            }
-        }
-        
-    }
 
 
 
@@ -449,7 +549,7 @@ size_t SuccinctArray<T>::size_in_bytes() const {
         //    for (const auto &p : pair.second) total += p.size_bytes();
         for (uint8_t width = 1; width <= 32; ++width) {
             const auto &parts = buckets_[width];
-            for (const auto &p : parts) total += p.size_bytes();
+            for (const auto &p : parts) total += p.total_bytes();
         }
         return total + sizeof(*this); // Aprox
     }
@@ -461,7 +561,7 @@ size_t SuccinctArray<T>::size_in_items() const {
         //    for (const auto &p : pair.second) total += p.size_bytes();
     for (uint8_t width = 1; width <= 32; ++width) {
         const auto &parts = buckets_[width];
-        for (const auto &p : parts) total += p.count * p.width;
+        for (const auto &p : parts) total += p.size_bytes();
     }
     return total;
 }
@@ -483,10 +583,10 @@ void SuccinctArray<T>::debug_print() const {
         int p_id= 0;
         for (const auto &p : parts) {
             std::cout << "   [Part " << p_id++ << "] " << p.count << "/" << p.capacity 
-                        << " (Max: " << p.max_val << ")\n";
+                        << " (Max: " << (int)p.max_val << ")\n";
                     if (p.count < 10)
                     for (size_t i = 0; i < p.count; ++i) {
-                        std::cout << "      Value[" << i << "] = " << p.get(i) << "\n";
+                        std::cout << "      Value[" << i << "] = " << (int)p.get(i) << "\n";
                     }
         }
     }
@@ -508,26 +608,28 @@ void SuccinctArray<T>::debug_print_partitions() const {
         std::cout << " Byte Width " << (int)width << ":\n";
         int p_id= 0;
         std::cout << "   Total Partitions: " << parts.size() << "\n";
-        std::cout << "Max: " << parts.back().max_val << "\n  ";
+        std::cout << "Max: " << (int)parts.back().max_val << "\n  ";
     }
 }
 
 template<typename T>
 void SuccinctArray<T>::debug_stats() const {
     size_t total_elements = size();
+    size_t total_capacity = capacity();
     size_t total_bytes = size_in_bytes();
     size_t exact_bytes = size_in_items();
     //  es 0 si no hay elementos, para evitar división por cero
     if(total_elements == 0) {
         std::cout << "Total Elements: 0\n";
-        std::cout << "Total Size con espacio extra (Bytes): " << total_bytes << "\n";
-        std::cout << "Total Size exacta (Bytes): " << exact_bytes << "\n";
+        std::cout << "Total Size with overhead (Bytes): " << total_bytes << "\n";
+        std::cout << "Total Size without overhead (Bytes): " << exact_bytes << "\n";
         return;
     }
     double bits_per_element = (exact_bytes * 8.0) / total_elements;
     std::cout << "Total Elements: " << total_elements << "\n";
-    std::cout << "Total Size con espacio extra (Bytes): " << total_bytes << "\n";
-    std::cout << "Total Size exacta (Bytes): " << exact_bytes << "\n";
+    std::cout << "Total Capacity: " << total_capacity << "\n";
+    std::cout << "Total Size with overhead (Bytes): " << total_bytes << "\n";
+    std::cout << "Total Size without overhead (Bytes): " << exact_bytes << "\n";
     std::cout << "Bits per Element: " << bits_per_element << "\n";
     std::cout << "Bytes per Element: " << bits_per_element / 8.0 << "\n";
 }

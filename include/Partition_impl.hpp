@@ -12,6 +12,35 @@ Partition<T>::Partition(size_t cap, uint8_t w) : count(0), capacity(cap), width(
         }
     }
 
+
+template <typename T>
+Partition<T>::Partition(const Partition& other) : count(other.count), capacity(other.capacity), width(other.width), max_val(other.max_val) {
+        if (other.data) {
+            data = new uint8_t[capacity * width];
+            std::memcpy(data, other.data, capacity * width);
+        } else {
+            data = nullptr;
+        }
+    }
+
+template <typename T>
+Partition<T>& Partition<T>::operator=(const Partition& other) {
+    if (this != &other) {
+        if (data) delete[] data;
+        count = other.count;
+        capacity = other.capacity;
+        width = other.width;
+        max_val = other.max_val;
+        if (other.data) {
+            data = new uint8_t[capacity * width];
+            std::memcpy(data, other.data, capacity * width);
+        } else {
+            data = nullptr;
+        }
+    }
+    return *this;
+}
+
 template <typename T>
 Partition<T>::Partition(Partition&& other) noexcept 
         : data(other.data), count(other.count), capacity(other.capacity), 

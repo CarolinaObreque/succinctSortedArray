@@ -4,6 +4,7 @@
 #include <array>
 #include <type_traits>
 #include <cstdint>
+#include <cmath>
 
 
 #include "Partition.hpp"
@@ -19,6 +20,9 @@ class SuccinctArray{
         std::array<std::vector<Partition<T>>, 33> buckets_; // Ancho
         void update_offsets_from(uint8_t width, size_t part_idx);
 
+        //void build_partitions(counts, overhead_factor, mode);
+
+
     public:
 
         constexpr static double OVERHEAD_FACTOR = 0.10;
@@ -27,12 +31,25 @@ class SuccinctArray{
         SuccinctArray()=default;
         //CONSTRUCTOR desde vector: Construye particiones, llena sucio y ordena al final
         SuccinctArray(const std::vector<T> &items, double overhead_factor = OVERHEAD_FACTOR,bool mode = 0);
-            // 1. Contar cuántos elementos necesitan
         
         //Constructor de conversión
         template<typename U>
         SuccinctArray(const SuccinctArray<U>& other);
 
+        //COnstructor de ulong
+        using ulong = unsigned long;
+        SuccinctArray(ulong* X, ulong n,uint8_t b, double overhead_factor = OVERHEAD_FACTOR,bool mode = 0);
+
+        // Para copiar y mover
+        SuccinctArray(const SuccinctArray&) = default;
+        SuccinctArray& operator=(const SuccinctArray&) = default;
+
+        SuccinctArray(SuccinctArray&&) noexcept = default;
+        SuccinctArray& operator=(SuccinctArray&&) noexcept = default;
+
+        // destructor
+        ~SuccinctArray() = default;
+        
         // Ordenamiento
         void sort(double overhead_factor);
 
