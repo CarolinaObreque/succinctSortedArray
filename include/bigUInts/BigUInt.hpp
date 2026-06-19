@@ -1,3 +1,4 @@
+#pragma once
 #include <algorithm>
 template<size_t Bytes>
 struct BigUInt
@@ -58,5 +59,25 @@ struct BigUInt
     {
         return !(*this == other);
     }
-};
 
+
+
+};
+template<size_t Bytes>
+std::ostream& operator<<(std::ostream& os,
+                         const BigUInt<Bytes>& val)
+{
+    os << "0x";
+
+    for(int i = static_cast<int>(Bytes) - 1; i >= 0; --i)
+    {
+        os << std::hex
+           << std::setw(2)
+           << std::setfill('0')
+           << static_cast<unsigned>(val.data[i]);
+    }
+
+    os << std::dec;
+
+    return os;
+}

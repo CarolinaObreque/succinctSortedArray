@@ -5,23 +5,23 @@
 #include <type_traits>
 #include <cstdint>
 #include <cmath>
-
-
+#include "traits.hpp"
 #include "Partition.hpp"
 
 template <typename T>
 class SuccinctArray{
     //static_assert(std::is_unsigned<T>::value, "T debe ser unsigned.");
     //static_assert(std::is_integral<T>::value,"T debe ser entero.");
+    static_assert(is_supported_type_v<T>,"SuccinctArray: tipo no soportado");
 
     private:
-    
+        static constexpr size_t MAX_BYTES = 32;
         //MIEMBROS DE SuccinctArray
-        std::array<std::vector<Partition<T>>, 33> buckets_; // Ancho
+        std::array<std::vector<Partition<T>>, MAX_BYTES + 1> buckets_; // Ancho
         void update_offsets_from(uint8_t width, size_t part_idx);
 
         //void build_partitions(counts, overhead_factor, mode);
-
+    
 
     public:
 
@@ -73,13 +73,13 @@ class SuccinctArray{
 
 
 
-        // FINformacion adicional
+        // INformacion adicional
         size_t size() const;
         size_t capacity() const;
         size_t size_in_bytes() const;
         size_t size_in_items() const;
 
-        const std::array<std::vector<Partition<T>>, 33>& buckets() const { return buckets_; }
+        const std::array<std::vector<Partition<T>>, MAX_BYTES + 1>& buckets() const { return buckets_; }
 
         // funciones de debug
         void debug_print() const;
@@ -88,3 +88,4 @@ class SuccinctArray{
 };
 
 #include "SuccinctArray_impl.hpp"
+

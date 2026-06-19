@@ -6,7 +6,7 @@
 #include <cstring>
 #include <algorithm>
 
-#include "BinUInt.hpp"
+#include "BigUInt.hpp"
 
 // ======================================================
 // ALIASES
@@ -14,7 +14,7 @@
 
 using UInt128 = BigUInt<16>;
 using UInt192 = BigUInt<24>;
-using UInt256 = BigUInt<32>;
+using U256 = BigUInt<32>;
 
 // ======================================================
 // RNG GLOBAL
@@ -339,12 +339,14 @@ inline UInt192 generarValor<UInt192>(
 }
 
 template<>
-inline UInt256 generarValor<UInt256>(
+inline U256 generarValor<U256>(
     Distribucion d
 )
 {
+    //return generarBigUInt<32>(d);
     return generarBigUInt<32>(d);
 }
+
 
 // ======================================================
 // GENERAR VECTOR

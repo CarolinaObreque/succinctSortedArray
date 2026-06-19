@@ -10,7 +10,7 @@ struct Partition {
         size_t capacity = 0;   // Capacidad física (slots)
         uint8_t width = 0;       // Ancho en bytes de cada elemento
         size_t start_index = 0;
-        T max_val;    // Router: Valor máximo en esta partición
+        T max_val{};    // Router: Valor máximo en esta partición
 
     // Constructores
     Partition() = default;

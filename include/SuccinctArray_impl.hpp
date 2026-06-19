@@ -10,15 +10,15 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
     // 1. Contar frecuencias
     //std::map<uint8_t, size_t> counts;
     if (items.empty()) return; // Manejar caso vacío
-        std::array<size_t, 33> counts = {};
+        std::array<size_t, MAX_BYTES + 1> counts = {};
         for (const auto &v : items) counts[utils::bytes_needed_for_value(v)]++;
 
         // 2. Crear estructura de particiones (Esqueleto)
         //std::map<uint8_t, size_t> current_part_idx;
-        std::array<size_t, 33> current_part_idx = {};
+        std::array<size_t, MAX_BYTES + 1> current_part_idx = {};
 
         //for (auto const& [bytes, total_count] : counts) {
-        for (uint8_t bytes = 1; bytes <= 32; ++bytes) {
+        for (uint8_t bytes = 1; bytes <= MAX_BYTES; ++bytes) {
             size_t total_count = counts[bytes];
             if (total_count == 0) continue;
             
@@ -73,7 +73,7 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
 template<typename T>
 template<typename U>
 SuccinctArray<T>::SuccinctArray(const SuccinctArray<U>& other) { 
-    for (uint8_t width = 1; width <= 32; ++width) {
+    for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         const auto& other_parts = other.buckets()[width];
         auto& new_parts = buckets_[width];
 
@@ -97,8 +97,8 @@ template<typename T>
 SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_factor, bool mode) {
     if (n == 0) return;
 
-    std::array<size_t, 33> counts = {};
-    std::array<size_t, 33> current_part_idx = {};
+    std::array<size_t, MAX_BYTES + 1> counts = {};
+    std::array<size_t, MAX_BYTES + 1> current_part_idx = {};
 
     // =====================================================
     // 1. PRIMER PASO: solo contar (sin almacenar)
@@ -114,7 +114,7 @@ SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_fa
     // 2. CREAR BUCKETS (igual que constructor vector)
     // =====================================================
 
-    for (uint8_t bytes = 1; bytes <= 32; ++bytes) {
+    for (uint8_t bytes = 1; bytes <= MAX_BYTES; ++bytes) {
 
         size_t total_count = counts[bytes];
         if (total_count == 0) continue;
@@ -152,7 +152,7 @@ SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_fa
     // 3. SEGUNDO PASO:  (INSERT DIRECTO)
     // =====================================================
 
-    std::array<size_t, 33> inserted = {};
+    std::array<size_t, MAX_BYTES + 1> inserted = {};
 
     for (ulong i = 0; i < n; i++) {
 
@@ -208,7 +208,7 @@ void SuccinctArray<T>::sort(double overhead_factor) {
     // A. Recolectar todo a un buffer temporal
     //    size_t total_items = 0;
     //    for(const auto &p : parts) total_items += p.count;
-    for (uint8_t width = 1; width <= 32; ++width) {
+    for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         auto &parts = buckets_[width];
         if (parts.empty()) continue;
         size_t total_items = 0;
@@ -246,12 +246,12 @@ void SuccinctArray<T>::sort(double overhead_factor) {
                 p.count++;
                 global_idx_buffer++;
                     
-                if (p.count >= p.capacity - (p.capacity * overhead_factor / 2)) break;
+                //if (p.count >= p.capacity - (p.capacity * overhead_factor / 2)) break;
             }
 
             // Actualizar Router
             if (p.count > 0) p.max_val = p.get(p.count - 1);
-            else p.max_val = 0;
+            //else p.max_val = 0;
 
             // --- CAMBIO CLAVE AQUÍ ---
             // Sumamos lo que acabamos de meter al contador global
@@ -421,7 +421,7 @@ void SuccinctArray<T>::delete_value(T v) {
                     } else {
                         size_t accumulated = start_of_deleted;
 
-                        for (uint8_t next_b = b + 1; next_b <= 32; ++next_b) {
+                        for (uint8_t next_b = b + 1; next_b <= MAX_BYTES; ++next_b) {
                             auto &next_parts = buckets_[next_b];
 
                             for (auto &next_p : next_parts) {
@@ -525,7 +525,7 @@ size_t SuccinctArray<T>::size() const {
         //for (const auto &pair : buckets_) {
         //    for (const auto &p : pair.second) s += p.count;
        // }
-    for (uint8_t width = 1; width <= 32; ++width) {
+    for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         const auto &parts = buckets_[width];
         for (const auto &p : parts) s += p.count;
     }
@@ -535,7 +535,7 @@ size_t SuccinctArray<T>::size() const {
 template<typename T>
 size_t SuccinctArray<T>::capacity() const {
     size_t cap = 0;
-    for (uint8_t width = 1; width <= 32; ++width) {
+    for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         const auto &parts = buckets_[width];
         for (const auto &p : parts) cap += p.capacity;
     }
@@ -547,7 +547,7 @@ size_t SuccinctArray<T>::size_in_bytes() const {
         size_t total = 0;
         //for (const auto &pair : buckets_) {
         //    for (const auto &p : pair.second) total += p.size_bytes();
-        for (uint8_t width = 1; width <= 32; ++width) {
+        for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
             const auto &parts = buckets_[width];
             for (const auto &p : parts) total += p.total_bytes();
         }
@@ -559,7 +559,7 @@ size_t SuccinctArray<T>::size_in_items() const {
     size_t total = 0;
         //for (const auto &pair : buckets_) {
         //    for (const auto &p : pair.second) total += p.size_bytes();
-    for (uint8_t width = 1; width <= 32; ++width) {
+    for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         const auto &parts = buckets_[width];
         for (const auto &p : parts) total += p.size_bytes();
     }
@@ -579,17 +579,18 @@ void SuccinctArray<T>::debug_print() const {
         const auto& parts = buckets_[width];
         if (parts.empty()) continue; // Ignorar buckets vacíos (el map no los tenía)
             
-        std::cout << " Byte Width " << (int)width << ": " << parts.size() << " partitions\n";
+        std::cout << " Byte Width " << width << ": " << parts.size() << " partitions\n";
         int p_id= 0;
         for (const auto &p : parts) {
             std::cout << "   [Part " << p_id++ << "] " << p.count << "/" << p.capacity 
-                        << " (Max: " << (int)p.max_val << ")\n";
+                        << " (Max: " << p.max_val << ")\n";
                     if (p.count < 10)
                     for (size_t i = 0; i < p.count; ++i) {
-                        std::cout << "      Value[" << i << "] = " << (int)p.get(i) << "\n";
+                        std::cout << "      Value[" << i << "] = " << p.get(i) << "\n";
                     }
         }
     }
+    std::cout << "\n";
 }
 
 template<typename T>
@@ -605,11 +606,13 @@ void SuccinctArray<T>::debug_print_partitions() const {
         const auto& parts = buckets_[width];
         if (parts.empty()) continue; // Ignorar buckets vacíos (el map no los tenía)
             
-        std::cout << " Byte Width " << (int)width << ":\n";
+        std::cout << " Byte Width " << width << ":\n";
         int p_id= 0;
         std::cout << "   Total Partitions: " << parts.size() << "\n";
-        std::cout << "Max: " << (int)parts.back().max_val << "\n  ";
+        std::cout << "Max: " << parts.back().max_val << "\n  ";
+    
     }
+    std::cout << "\n";
 }
 
 template<typename T>
@@ -653,7 +656,7 @@ void SuccinctArray<T>::update_offsets_from(uint8_t width, size_t part_idx) {
     }
 
     // 2. Propagar a buckets siguientes
-    for (uint8_t next_w = width + 1; next_w <= 32; ++next_w) {
+    for (uint8_t next_w = width + 1; next_w <= MAX_BYTES; ++next_w) {
         auto &next_parts = buckets_[next_w];
 
         for (auto &p : next_parts) {

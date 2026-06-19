@@ -1,36 +1,67 @@
 #pragma once
 #include <cstdint>
 #include <vector>
+#include "Config.hpp"
+#include "bigUInts/BigUInt.hpp"
+#if SUCCINCT_HAS_BOOST
+    #include <boost/multiprecision/cpp_int.hpp>
+#endif
 
 namespace utils {
-
 template<typename T>
-uint8_t bytes_needed_for_value(const T& v) {
-    // CASO 1: Es un número nativo (uint64_t, uint32_t, etc.)
-        if constexpr (std::is_integral<T>::value) {
-            if (v == 0) return 1;
-            #if defined(__GNUC__) || defined(__clang__)
-                // Usamos clzll casteando a 64 bits
-                return ((64 - __builtin_clzll((uint64_t)v)) + 7) / 8;
-            #else
-                uint8_t b = 1;
-                while (b < 8 && v >= (1ULL << (b * 8))) b++;
-                return b;
-            #endif
-        } 
-        // CASO 2: Es una estructura (como UInt256)
-        else {
-            // Leemos la memoria cruda de la estructura byte por byte
-            const uint8_t* ptr = reinterpret_cast<const uint8_t*>(&v);
-            
-            // Recorremos desde el final (byte más significativo) hacia el inicio
-            // sizeof(T) nos dará 32 para UInt256
-            for (int i = sizeof(T) - 1; i >= 0; --i) {
-                if (ptr[i] != 0) return i + 1;
-            }
-            return 1; // Si es todo 0, ocupa 1 byte
-        }
+std::enable_if_t<std::is_integral_v<T> && std::is_unsigned_v<T> && sizeof(T) <= 8, uint8_t>
+bytes_needed_for_value(const T& v) {
+    if (v == 0) return 1;
+
+#if defined(__GNUC__) || defined(__clang__)
+    return ((64 - __builtin_clzll((uint64_t)v)) + 7) / 8;
+#else
+    uint8_t b = 1;
+    while (b < sizeof(T) && v >= (T(1) << (b * 8))) b++;
+    return b;
+#endif
+}
+
+#if SUCCINCT_HAS_BOOST
+template<typename Backend, boost::multiprecision::expression_template_option ET>
+uint8_t bytes_needed_for_value(
+    const boost::multiprecision::number<Backend, ET>& v
+) {
+    using boost::multiprecision::msb;
+
+    if (v == 0) return 1;
+
+    size_t bits = msb(v) + 1;
+    return (bits + 7) / 8;
+}
+#endif
+
+template<size_t Bytes>
+uint8_t bytes_needed_for_value(const BigUInt<Bytes>& v) {
+    for (int i = Bytes - 1; i >= 0; --i) {
+        if (v.data[i] != 0)
+            return i + 1;
     }
+    return 1;
+}
+
+#if SUCCINCT_HAS_UINT128
+uint8_t bytes_needed_for_value(__uint128_t v)
+{
+    if(v == 0)
+        return 1;
+
+    uint8_t bytes = 0;
+
+    while(v)
+    {
+        ++bytes;
+        v >>= 8;
+    }
+
+    return bytes;
+}
+#endif
 
 template<typename T>
 void radixSort(std::vector<T>& arr, uint8_t num_bytes) {
