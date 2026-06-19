@@ -270,38 +270,27 @@ void SuccinctArray<T>::sort(double overhead_factor) {
 
 
 /// --- Operaciones---
+
+// LOOKUP 
 template<typename T>
 T SuccinctArray<T>::lookup(size_t index) const {
-    size_t accumulated = 0;
-    //for (const auto &pair : buckets_) {
-    //    const auto &parts = pair.second;
-    for (size_t width = 1; width < buckets_.size(); ++width) {
-        const auto &parts = buckets_[width];
+    for (uint8_t b = 1; b <= MAX_BYTES; ++b) {
+        const auto &parts = buckets_[b];
+
         for (const auto &p : parts) {
-            if (index < accumulated + p.count) {
-                return p.get(index - accumulated);
+            if (index < p.start_index)
+                break;
+
+            if (index < p.start_index + p.count) {
+                return p.get(index - p.start_index);
             }
-            accumulated += p.count;
         }
     }
+
     throw std::out_of_range("Index out of bounds");
 }
-
-template<typename T>
-void SuccinctArray<T>::delete_at(size_t index) {
-    size_t accumulated = 0;
-    for (auto &pair : buckets_) {
-        for (auto &p : pair.second) {
-            if (index < accumulated + p.count) {
-                p.erase_at(index - accumulated);
-                return;
-            }
-            accumulated += p.count;
-        }
-    }
-    throw std::out_of_range("Index out of bounds");
-}   
-
+ 
+// INSERT 
 template<typename T>
 void SuccinctArray<T>::insert(T v) {
     uint8_t b = utils::bytes_needed_for_value(v);
@@ -373,7 +362,69 @@ void SuccinctArray<T>::insert(T v) {
     update_offsets_from(b, p_idx);
 }
 
+template<typename T>
+void SuccinctArray<T>::erase_from_partition(uint8_t b, size_t p_idx, size_t local_idx){
+    auto &parts = buckets_[b];
+    auto &p = parts[p_idx];
 
+    // Se borra el elemento
+    p.erase_at(local_idx);
+
+    // Caso 1: La partición se quedó vacía 
+    if (p.count == 0) {
+        size_t start_of_deleted = p.start_index;
+        
+        parts.erase(parts.begin() + p_idx);
+
+        if (p_idx < parts.size()) {
+            parts[p_idx].start_index = start_of_deleted;
+            update_offsets_from(b, p_idx);
+        } else {
+            if (p_idx > 0) {
+                update_offsets_from(b, p_idx - 1);
+            } else {
+                size_t accumulated = start_of_deleted;
+                for (uint8_t next_b = b + 1; next_b <= MAX_BYTES; ++next_b) {
+                    auto &next_parts = buckets_[next_b];
+                    for (auto &next_p : next_parts) {
+                        next_p.start_index = accumulated;
+                        accumulated += next_p.count;
+                    }
+                }
+            }
+        }
+    } 
+    // Caso 2: La partición sigue con elementos, solo hay que actualizar max_val y offsets
+    else {
+        // Actualizar max_val si el borrado fue en el último elemento
+        if (local_idx == p.count) {
+            p.max_val = p.get(p.count - 1);
+        }
+        // Se actualizan offsets de esta partición y siguientes
+        update_offsets_from(b, p_idx);
+    }
+}
+
+// DELETE por posición
+template<typename T>
+void SuccinctArray<T>::delete_at(size_t index){
+    for (uint8_t b = 1; b <= MAX_BYTES; ++b) {
+        auto &parts = buckets_[b];
+        for (size_t p_idx = 0; p_idx < parts.size(); ++p_idx) {
+            auto &p = parts[p_idx];
+            if (index < p.start_index)
+                break;
+            if (index < p.start_index + p.count) {
+                size_t local_idx = index - p.start_index;
+                erase_from_partition(b, p_idx, local_idx);
+                return;
+            }
+        }
+    }
+    throw std::out_of_range("Index out of bounds");
+}
+
+// DELETE por valor
 template<typename T>
 void SuccinctArray<T>::delete_value(T v) {
     uint8_t b = utils::bytes_needed_for_value(v);
@@ -400,44 +451,13 @@ void SuccinctArray<T>::delete_value(T v) {
 
         if (L < p.count && p.get(L) == v) {
 
-            p.erase_at(L);
-
-            if (p.count > 0 && L == p.count)
-                p.max_val = p.get(p.count - 1);
-
-            if (p.count > 0) {
-                update_offsets_from(b, p_idx);
-            } else {
-                size_t start_of_deleted = p.start_index;
-
-                parts.erase(parts.begin() + p_idx);
-
-                if (p_idx < parts.size()) {
-                    parts[p_idx].start_index = start_of_deleted;
-                    update_offsets_from(b, p_idx);
-                } else {
-                    if (p_idx > 0) {
-                        update_offsets_from(b, p_idx - 1);
-                    } else {
-                        size_t accumulated = start_of_deleted;
-
-                        for (uint8_t next_b = b + 1; next_b <= MAX_BYTES; ++next_b) {
-                            auto &next_parts = buckets_[next_b];
-
-                            for (auto &next_p : next_parts) {
-                                next_p.start_index = accumulated;
-                                accumulated += next_p.count;
-                            }
-                        }
-                    }
-                }
-            }
+            erase_from_partition(b, p_idx, L);
             return;
         }
     }
 }  
 
-
+// Búsqueda binaria optimizada
 template <typename T>
 std::ptrdiff_t SuccinctArray<T>::bbsearch(T v) const {
     uint8_t b = utils::bytes_needed_for_value(v);
@@ -518,9 +538,9 @@ void SuccinctArray<T>::resize_overhead(double overhead) {
 }
 
 
-/// Info
+/// Funciones de debug y estadísticas
 template<typename T>
-size_t SuccinctArray<T>::size() const {
+inline size_t SuccinctArray<T>::size() const {
     size_t s = 0;
         //for (const auto &pair : buckets_) {
         //    for (const auto &p : pair.second) s += p.count;
@@ -533,7 +553,7 @@ size_t SuccinctArray<T>::size() const {
 }
 
 template<typename T>
-size_t SuccinctArray<T>::capacity() const {
+inline size_t SuccinctArray<T>::capacity() const {
     size_t cap = 0;
     for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         const auto &parts = buckets_[width];
@@ -543,7 +563,7 @@ size_t SuccinctArray<T>::capacity() const {
 }
 
 template<typename T>
-size_t SuccinctArray<T>::size_in_bytes() const {
+inline size_t SuccinctArray<T>::size_in_bytes() const {
         size_t total = 0;
         //for (const auto &pair : buckets_) {
         //    for (const auto &p : pair.second) total += p.size_bytes();
@@ -555,7 +575,7 @@ size_t SuccinctArray<T>::size_in_bytes() const {
     }
 
 template<typename T>
-size_t SuccinctArray<T>::size_in_items() const {
+inline size_t SuccinctArray<T>::size_in_items() const {
     size_t total = 0;
         //for (const auto &pair : buckets_) {
         //    for (const auto &p : pair.second) total += p.size_bytes();
@@ -567,7 +587,7 @@ size_t SuccinctArray<T>::size_in_items() const {
 }
 
 //// FUnciones de debug
-
+#ifndef NDEBUG
 template<typename T>
 void SuccinctArray<T>::debug_print() const {
     std::cout << "SuccinctArray Stats: " << size() << " elements.\n";
@@ -636,7 +656,7 @@ void SuccinctArray<T>::debug_stats() const {
     std::cout << "Bits per Element: " << bits_per_element << "\n";
     std::cout << "Bytes per Element: " << bits_per_element / 8.0 << "\n";
 }
-
+#endif
 
 template<typename T>
 void SuccinctArray<T>::update_offsets_from(uint8_t width, size_t part_idx) {

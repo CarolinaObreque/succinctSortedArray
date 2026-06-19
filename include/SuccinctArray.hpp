@@ -19,6 +19,7 @@ class SuccinctArray{
         //MIEMBROS DE SuccinctArray
         std::array<std::vector<Partition<T>>, MAX_BYTES + 1> buckets_; // Ancho
         void update_offsets_from(uint8_t width, size_t part_idx);
+        void erase_from_partition(uint8_t b, size_t p_idx, size_t local_idx);
 
         //void build_partitions(counts, overhead_factor, mode);
     
@@ -71,8 +72,6 @@ class SuccinctArray{
         //funcion para devolver overhead al 0.10 en caso de insert o delete masivos
         void resize_overhead(double overhead= OVERHEAD_FACTOR);
 
-
-
         // INformacion adicional
         size_t size() const;
         size_t capacity() const;
@@ -82,9 +81,11 @@ class SuccinctArray{
         const std::array<std::vector<Partition<T>>, MAX_BYTES + 1>& buckets() const { return buckets_; }
 
         // funciones de debug
+        #ifndef NDEBUG
         void debug_print() const;
         void debug_print_partitions() const;
         void debug_stats() const;
+        #endif
 };
 
 #include "SuccinctArray_impl.hpp"

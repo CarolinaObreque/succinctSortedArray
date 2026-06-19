@@ -1,4 +1,4 @@
-# SuccinctArray
+# SuccinctSortedArray
 
 A memory-efficient ordered array that stores unsigned integers using variable byte-width encoding.  
 Supports fast search, insertion, and deletion while reducing memory usage.
@@ -255,7 +255,7 @@ Bucket (size N bytes)
 
 * Search: `O(log√N)`
 * Access: `O(√N)`
-* Insert/Delete: amortized efficient
+* Insert/Delete: amortized 
 
 ---
 
