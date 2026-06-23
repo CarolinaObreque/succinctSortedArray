@@ -6,11 +6,11 @@ template <typename T>
 // STRUCT PARTITION: Gestión manual de memoria cruda
 struct Partition {
     uint8_t* data = nullptr; // Puntero al arreglo de bytes
-        size_t count = 0;      // Elementos lógicos (usados)
-        size_t capacity = 0;   // Capacidad física (slots)
-        uint8_t width = 0;       // Ancho en bytes de cada elemento
-        size_t start_index = 0;
-        T max_val{};    // Router: Valor máximo en esta partición
+    size_t count = 0;      // Elementos lógicos (usados)
+    size_t capacity = 0;   // Capacidad física (slots)
+    uint8_t width = 0;       // Ancho en bytes de cada elemento
+    size_t start_index = 0; // Índice global del primer elemento (para mapeo lógico)
+    T max_val{};    // Router: Valor máximo en esta partición
 
     // Constructores
     Partition() = default;

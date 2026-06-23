@@ -277,12 +277,23 @@ T SuccinctArray<T>::lookup(size_t index) const {
     for (uint8_t b = 1; b <= MAX_BYTES; ++b) {
         const auto &parts = buckets_[b];
 
-        for (const auto &p : parts) {
-            if (index < p.start_index)
-                break;
+        if (parts.empty()) continue; 
+        // Si el índice está completamente fuera del rango global de este bucket, lo saltamos.
+        if (index < parts.front().start_index || index >= parts.back().start_index + parts.back().count) {
+            continue; 
+        }
 
-            if (index < p.start_index + p.count) {
-                return p.get(index - p.start_index);
+        // Búsqueda binaria sobre los star_index apra devolver el elemento estrictamente mayor o igual al indice buscado
+        auto it = std::upper_bound(parts.begin(), parts.end(), index,
+            [](size_t idx, const auto &p) {
+                return idx < p.start_index;
+            });
+
+        if (it != parts.begin()) {
+            auto prev_it = std::prev(it); 
+            
+            if (index < prev_it->start_index + prev_it->count) {
+                return prev_it->get(index - prev_it->start_index);
             }
         }
     }
@@ -303,14 +314,25 @@ void SuccinctArray<T>::insert(T v) {
         
     if (!parts.empty()) {
         // Busqueda lineal sobre los headers (rápido, son pocos)
-        for (; p_idx < parts.size(); ++p_idx) {
+        /*for (; p_idx < parts.size(); ++p_idx) {
             // Si v es menor que el max de la partición, o si es la última partición
             if (v <= parts[p_idx].max_val) {
                 found = true;
                 break;
             }
         }
-        if (!found) p_idx = parts.size() - 1; // Va en la última si es mayor a todos
+        if (!found) p_idx = parts.size() - 1; // Va en la última si es mayor a todos*/
+        // Búsqueda binaria sobre max_val de las particiones
+        auto it = std::lower_bound(parts.begin(), parts.end(), v, 
+            [](const Partition<T>& p, T val) {
+                return p.max_val < val; 
+            });
+        if (it != parts.end()) {
+            p_idx = std::distance(parts.begin(), it);
+            found = true;
+        } else {
+            p_idx = parts.size() - 1; // Va en la última si es mayor a todos
+        }
     } else {
         // Crear primera partición si no existe
         parts.emplace_back(4, b); 
@@ -406,7 +428,7 @@ void SuccinctArray<T>::erase_from_partition(uint8_t b, size_t p_idx, size_t loca
 }
 
 // DELETE por posición
-template<typename T>
+/*template<typename T>
 void SuccinctArray<T>::delete_at(size_t index){
     for (uint8_t b = 1; b <= MAX_BYTES; ++b) {
         auto &parts = buckets_[b];
@@ -421,6 +443,37 @@ void SuccinctArray<T>::delete_at(size_t index){
             }
         }
     }
+    throw std::out_of_range("Index out of bounds");
+}*/
+
+template<typename T>
+void SuccinctArray<T>::delete_at(size_t index) {
+    for (uint8_t b = 1; b <= MAX_BYTES; ++b) {
+        const auto &parts = buckets_[b];
+
+        if (parts.empty()) continue; 
+        // Si el índice está completamente fuera del rango global de este bucket, lo saltamos.
+        if (index < parts.front().start_index || index >= parts.back().start_index + parts.back().count) {
+            continue; 
+        }
+
+        // Búsqueda binaria sobre los star_index apra devolver el elemento estrictamente mayor o igual al indice buscado
+        auto it = std::upper_bound(parts.begin(), parts.end(), index,
+            [](size_t idx, const auto &p) {
+                return idx < p.start_index;
+            });
+
+        if (it != parts.begin()) {
+            auto prev_it = std::prev(it); 
+            
+            if (index < prev_it->start_index + prev_it->count) {
+                //return prev_it->get(index - prev_it->start_index);
+                erase_from_partition(b, std::distance(parts.begin(), prev_it), index - prev_it->start_index);
+                return;
+            }
+        }
+    }
+
     throw std::out_of_range("Index out of bounds");
 }
 

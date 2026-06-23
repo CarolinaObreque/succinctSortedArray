@@ -73,7 +73,10 @@ void test_type(const std::string& name,
 
             std::cout << "[OK] Delete\n";
         }
-
+        T x = sa.lookup(4); // Solo para verificar que no lanza excepción
+        std::cout
+            << "Lookup(4): " << x << "\n";
+        sa.delete_at(4); // Solo para verificar que no lanza excepción
         std::cout
             << "Size(bytes): "
             << sa.size_in_items()
