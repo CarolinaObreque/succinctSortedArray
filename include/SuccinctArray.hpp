@@ -5,8 +5,13 @@
 #include <type_traits>
 #include <cstdint>
 #include <cmath>
+#include <algorithm>
 #include "traits.hpp"
 #include "Partition.hpp"
+
+enum class PartitionStrategy {
+    LOG2,LOG10, N_OVER_LOG2, N_OVER_LOG10, LINEAR, SQRT, N_OVER_K, CBRT
+};
 
 template <typename T>
 class SuccinctArray{
@@ -16,8 +21,10 @@ class SuccinctArray{
 
     private:
         static constexpr size_t MAX_BYTES = 32;
+        static constexpr size_t DEFAULT_PARTITION_SIZE = 256; // Tamaño por defecto de las particiones
         //MIEMBROS DE SuccinctArray
         std::array<std::vector<Partition<T>>, MAX_BYTES + 1> buckets_; // Ancho
+        std::array<size_t, MAX_BYTES + 1> bucket_target_size_ = {};   // Target size por bucket (para split)
         void update_offsets_from(uint8_t width, size_t part_idx);
         void erase_from_partition(uint8_t b, size_t p_idx, size_t local_idx);
 
@@ -26,12 +33,15 @@ class SuccinctArray{
 
     public:
 
-        constexpr static double OVERHEAD_FACTOR = 0.10;
+        constexpr static double OVERHEAD_FACTOR = 0.01;
+        constexpr static double DEFAULT_K = 1.0;
+        constexpr static PartitionStrategy DEFAULT_STRATEGY = PartitionStrategy::SQRT;
 
         // CONSTRUCTOR PRINCIPAL
         SuccinctArray()=default;
         //CONSTRUCTOR desde vector: Construye particiones, llena sucio y ordena al final
-        SuccinctArray(const std::vector<T> &items, double overhead_factor = OVERHEAD_FACTOR,bool mode = 0);
+        SuccinctArray(const std::vector<T> &items, double overhead_factor = OVERHEAD_FACTOR,
+                      double k = DEFAULT_K, PartitionStrategy strategy = DEFAULT_STRATEGY);
         
         //Constructor de conversión
         template<typename U>
@@ -39,7 +49,8 @@ class SuccinctArray{
 
         //COnstructor de ulong
         using ulong = unsigned long;
-        SuccinctArray(ulong* X, ulong n,uint8_t b, double overhead_factor = OVERHEAD_FACTOR,bool mode = 0);
+        SuccinctArray(ulong* X, ulong n,uint8_t b, double overhead_factor = OVERHEAD_FACTOR,
+                      double k = DEFAULT_K, PartitionStrategy strategy = DEFAULT_STRATEGY);
 
         // Para copiar y mover
         SuccinctArray(const SuccinctArray&) = default;
@@ -70,7 +81,7 @@ class SuccinctArray{
 
 
         //funcion para devolver overhead al 0.10 en caso de insert o delete masivos
-        void resize_overhead(double overhead= OVERHEAD_FACTOR);
+        void rebuild(double overhead_factor= OVERHEAD_FACTOR, double k= DEFAULT_K, PartitionStrategy strategy= DEFAULT_STRATEGY);
 
         // INformacion adicional
         size_t size() const;
@@ -79,6 +90,7 @@ class SuccinctArray{
         size_t size_in_items() const;
 
         const std::array<std::vector<Partition<T>>, MAX_BYTES + 1>& buckets() const { return buckets_; }
+        const std::array<size_t, MAX_BYTES + 1>& target_sizes() const { return bucket_target_size_; }
 
         // funciones de debug
         #ifndef NDEBUG

@@ -46,15 +46,15 @@ size_t obtenerMemoriaKB()
 // DISTRIBUCIÓN UNIFORME
 // ======================================================
 
-vector<long long int> generarDistribucionLineal(size_t cantidad)
+vector<uint64_t> generarDistribucionLineal(size_t cantidad)
 {
-    vector<long long int> datos;
+    vector<uint64_t> datos;
     datos.reserve(cantidad);
 
     random_device rd;
     mt19937 gen(rd());
 
-    uniform_int_distribution<long long int> dist(
+    uniform_int_distribution<uint64_t> dist(
         0,
         LLONG_MAX
     );
@@ -71,9 +71,9 @@ vector<long long int> generarDistribucionLineal(size_t cantidad)
 // DISTRIBUCIÓN NORMAL
 // ======================================================
 
-vector<long long> generarDistribucionNormal(size_t cantidad)
+vector<uint64_t> generarDistribucionNormal(size_t cantidad)
 {
-    vector<long long> datos;
+    vector<uint64_t> datos;
     datos.reserve(cantidad);
 
     random_device rd;
@@ -95,16 +95,16 @@ vector<long long> generarDistribucionNormal(size_t cantidad)
         if(valor > LLONG_MAX)
             valor = LLONG_MAX;
 
-        datos.push_back((long long)valor);
+        datos.push_back((uint64_t)valor);
     }
 
     return datos;
 }
 
 // Distribucion Log-Normal
-vector<long long> generarDistribucionLogNormal(size_t cantidad)
+vector<uint64_t> generarDistribucionLogNormal(size_t cantidad)
 {
-    vector<long long> datos;
+    vector<uint64_t> datos;
     datos.reserve(cantidad);
 
     random_device rd;
@@ -120,11 +120,11 @@ vector<long long> generarDistribucionLogNormal(size_t cantidad)
     {
         double valor = dist(gen);
 
-        // limitar al rango de long long
+        // limitar al rango de uint64_t
         if(valor > (double)LLONG_MAX)
             valor = (double)LLONG_MAX;
 
-        datos.push_back((long long)valor);
+        datos.push_back((uint64_t)valor);
     }
 
     return datos;
@@ -134,9 +134,9 @@ vector<long long> generarDistribucionLogNormal(size_t cantidad)
 
 // Distribucion geometrica 
 
-vector<long long> generarDistribucionGeometrica(size_t cantidad)
+vector<uint64_t> generarDistribucionGeometrica(size_t cantidad)
 {
-    vector<long long> datos;
+    vector<uint64_t> datos;
     datos.reserve(cantidad);
 
     random_device rd;
@@ -144,7 +144,7 @@ vector<long long> generarDistribucionGeometrica(size_t cantidad)
 
     // p = probabilidad de éxito
     // menor p -> números más grandes
-    geometric_distribution<long long> dist(
+    geometric_distribution<uint64_t> dist(
         0.00000000000001 // p muy pequeño para generar números grandes
     );
 
@@ -189,7 +189,7 @@ int main()
     auto inicioVector =
         chrono::high_resolution_clock::now();
 
-    vector<long long int> datos =
+    vector<uint64_t> datos =
         generarDistribucionGeometrica(cantidadInts);
 
     auto finVector =
@@ -205,17 +205,7 @@ int main()
     auto inicioCompresion =
         chrono::high_resolution_clock::now();
 
-    /*
-        EJEMPLO:
-
-        MiEstructura estructura;
-
-        for(const auto& x : datos)
-        {
-            estructura.insertar(x);
-        }
-    */
-   SuccinctArray<long long int> sa(datos);
+   SuccinctArray<uint64_t> sa(datos);
 
     auto finCompresion =
         chrono::high_resolution_clock::now();
@@ -274,7 +264,7 @@ int main()
          << (memoriaFinal - memoriaVector)
          << " KB" << endl;
     
-    size_t raw_size = datos.capacity() * sizeof(long long int); 
+    size_t raw_size = datos.capacity() * sizeof(uint64_t); 
     size_t compressed_size = sa.size_in_bytes();
     size_t tamano = sa.size();
 
@@ -286,10 +276,10 @@ int main()
     sa.debug_stats();
     cout << "================================" << endl;
 
-    vector<long long int> datos2 = {};
+    vector<uint64_t> datos2 = {};
     std::cout << "tamaño del vector de ints: " << datos2.size() << "\n";
-    std::cout << "tamaño del vector de ints en bytes: " << datos2.capacity() * sizeof(long long int) << " bytes\n";
-    SuccinctArray<long long int> sa2(datos2);
+    std::cout << "tamaño del vector de ints en bytes: " << datos2.capacity() * sizeof(uint64_t) << " bytes\n";
+    SuccinctArray<uint64_t> sa2(datos2);
     sa2.debug_stats();
     sa2.insert(42);
     sa2.debug_stats();

@@ -310,9 +310,47 @@ std::array<uint8_t,32>*/
             "boost::multiprecision::uint256_t",
             data
         );
-    }/*
+    }
 
-    { // std::array<uint8_t,32>
+    //prueba de bitint128 y bitint256
+    #if SUCCINCT_HAS_BITINT128
+    { // unsigned _BitInt(128)
+
+        std::vector<unsigned _BitInt(128)> data = {
+            unsigned _BitInt(128)(0),
+            unsigned _BitInt(128)(1),
+            unsigned _BitInt(128)(10),
+            unsigned _BitInt(128)(100),
+            (unsigned _BitInt(128)(1) << 100) - 1
+        };
+
+        test_type<unsigned _BitInt(128)>(
+            "unsigned _BitInt(128)",
+            data
+        );
+    }
+    #endif
+
+    #if SUCCINCT_HAS_BITINT256
+    { // unsigned _BitInt(256)
+
+        std::vector<unsigned _BitInt(256)> data = {
+            unsigned _BitInt(256)(0),
+            unsigned _BitInt(256)(1),
+            unsigned _BitInt(256)(10),
+            unsigned _BitInt(256)(100),
+            (unsigned _BitInt(256)(1) << 200) - 1
+        };
+
+        test_type<unsigned _BitInt(256)>(
+            "unsigned _BitInt(256)",
+            data
+        );
+    }
+    #endif
+
+
+    /*{ // std::array<uint8_t,32>
         using arr32 = std::array<uint8_t,32>;
 
         std::vector<arr32> data;

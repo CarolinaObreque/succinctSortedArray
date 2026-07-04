@@ -6,7 +6,7 @@
 
 
 template <typename T>
-SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_factor, bool mode){
+SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_factor , double k, PartitionStrategy strategy) {
     // 1. Contar frecuencias
     //std::map<uint8_t, size_t> counts;
     if (items.empty()) return; // Manejar caso vacío
@@ -24,7 +24,7 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
             
             size_t num_parts;
             size_t S;
-            if (mode == 1){
+            /*if (mode == 1){
                 num_parts =std::max(1UL, (size_t)std::log2(total_count));
 
                 //  Calcular el tamaño S de cada partición en base al número de partes
@@ -34,7 +34,46 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
                 // S = sqrt(N) para balancear
                 S = std::max(1UL, (size_t)std::sqrt(total_count));
                 num_parts = (total_count + S - 1) / S;
-            }
+            }*/
+            
+            switch (strategy) {
+            case PartitionStrategy::SQRT:
+                S = std::max((size_t)1, (size_t)(k * std::sqrt(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+
+            case PartitionStrategy::LOG2:
+                S = std::max((size_t)1, (size_t)(k * std::log2(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+
+            case PartitionStrategy::LOG10:
+                S = std::max((size_t)1, (size_t)(k * std::log10(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+
+            // Calcular el tamaño S de cada partición en base al número de partes
+            case PartitionStrategy::N_OVER_LOG2:    
+            case PartitionStrategy::N_OVER_LOG10:
+                if (strategy == PartitionStrategy::N_OVER_LOG2) num_parts = std::max((size_t)1, (size_t)(k * std::log2(total_count)));
+                else num_parts = std::max((size_t)1, (size_t)(k * std::log10(total_count)));
+        
+                S = (total_count + num_parts - 1) / num_parts; 
+                break;
+            case PartitionStrategy::LINEAR:
+                S = k;
+                num_parts = (total_count + S - 1) / S;
+                break;
+            case PartitionStrategy::N_OVER_K:
+                num_parts = std::max((size_t)1, (size_t)(total_count / k));
+                S = (total_count + num_parts - 1) / num_parts; 
+                break;
+            case PartitionStrategy::CBRT:
+                S = std::max((size_t)1, (size_t)(k * std::cbrt(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+        }
+
 
             for (size_t i = 0; i < num_parts; ++i) {
                 // Cálculo de capacidad inicial + overhead
@@ -43,6 +82,7 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
                 buckets_[bytes].emplace_back(cap, bytes);
             }
             current_part_idx[bytes] = 0;
+            bucket_target_size_[bytes] = S;
         }
 
         // 3. Llenar secuencialmente (Sin orden)
@@ -53,7 +93,8 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
             size_t &idx = current_part_idx[b];
 
             // Si la partición actual se llenó (lógicamente, no completa), avanzar
-            if (parts[idx].is_full()) {
+            if (parts[idx].count >= bucket_target_size_[b]) {
+            //if (parts[idx].is_full()) {
                 if (idx < parts.size() - 1) idx++;
                 else {
                     // en caso de overflow no calculado, resize de emergencia
@@ -66,6 +107,7 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
             p.set(p.count, v);
             p.count++;
         }
+        
         // 4. Ordenar la particion  y establecer max_val
         this->sort(overhead_factor);
     }
@@ -73,6 +115,7 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
 template<typename T>
 template<typename U>
 SuccinctArray<T>::SuccinctArray(const SuccinctArray<U>& other) { 
+    bucket_target_size_ = other.target_sizes();
     for (uint8_t width = 1; width <= MAX_BYTES; ++width) {
         const auto& other_parts = other.buckets()[width];
         auto& new_parts = buckets_[width];
@@ -94,7 +137,7 @@ SuccinctArray<T>::SuccinctArray(const SuccinctArray<U>& other) {
 
 
 template<typename T>
-SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_factor, bool mode) {
+SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_factor, double k, PartitionStrategy strategy){
     if (n == 0) return;
 
     std::array<size_t, MAX_BYTES + 1> counts = {};
@@ -122,13 +165,36 @@ SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_fa
         size_t num_parts;
         size_t S;
 
-        if (mode == 1) {
-            num_parts = std::max(1UL, (size_t)std::log2(total_count));
-            S = (total_count + num_parts - 1) / num_parts;
-        } else {
-            S = std::max(1UL, (size_t)std::sqrt(total_count));
-            num_parts = (total_count + S - 1) / S;
+        switch (strategy) {
+            case PartitionStrategy::SQRT:
+                S = std::max((size_t)1, (size_t)(k * std::sqrt(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+
+            case PartitionStrategy::LOG2:
+                S = std::max((size_t)1, (size_t)(k * std::log2(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+
+            case PartitionStrategy::LOG10:
+                S = std::max((size_t)1, (size_t)(k * std::log10(total_count)));
+                num_parts = (total_count + S - 1) / S;
+                break;
+
+            case PartitionStrategy::N_OVER_LOG2:    
+            case PartitionStrategy::N_OVER_LOG10:
+                if (strategy == PartitionStrategy::N_OVER_LOG2) num_parts = std::max((size_t)1, (size_t)(k * std::log2(total_count)));
+                else num_parts = std::max((size_t)1, (size_t)(k * std::log10(total_count)));
+        
+                S = (total_count + num_parts - 1) / num_parts; 
+                break;
+            case PartitionStrategy::LINEAR:
+                S = k;
+                num_parts = (total_count + S - 1) / S;
+                break;
+            
         }
+        
 
         for (size_t i = 0; i < num_parts; ++i) {
 
@@ -146,6 +212,7 @@ SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_fa
         }
 
         current_part_idx[bytes] = 0;
+        bucket_target_size_[bytes] = S;
     }
 
     // =====================================================
@@ -166,7 +233,8 @@ SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_fa
 
         //Partition<T> &p = parts[idx];
         // avanzar si está lleno
-        if (parts[idx].is_full()) {
+        if (parts[idx].count >= bucket_target_size_[bytes]) {
+        //if (parts[idx].is_full()) {
 
             if (idx < parts.size() - 1) {
                 idx++;
@@ -223,46 +291,53 @@ void SuccinctArray<T>::sort(double overhead_factor) {
             for(size_t i = 0; i < p.count; ++i) buffer.push_back(p.get(i));
         }
 
-        // B. Ordenar
-        utils::radixSort(buffer, width);
+        // B. Ordenar (híbrido: radix para pocos bytes, std::sort para muchos)
+        if (width <= 8)
+            utils::radixSort(buffer, width);
+        else
+            std::sort(buffer.begin(), buffer.end());
 
         // C. Redistribuir en las particiones existentes
-        size_t global_idx_buffer = 0; // Índice para leer del buffer local
-            
-        for(auto &p : parts) {
-            // --- CAMBIO CLAVE AQUÍ ---
-            // Asignamos el inicio absoluto de esta partición antes de llenarla
-            p.start_index = current_global_offset;
-            // -------------------------
+        size_t global_idx_buffer = 0;
+        size_t per_part = total_items / parts.size();
+        size_t fill_remainder = total_items % parts.size();
+        size_t part_fill_idx = 0;
 
-            size_t original_count = p.count; 
-            if (original_count == 0 && global_idx_buffer < total_items) original_count = 1; 
+        for(auto &p : parts) {
+            p.start_index = current_global_offset;
+
+            size_t fill_target = per_part + (part_fill_idx < fill_remainder ? 1 : 0);
+            // Asegurar capacidad suficiente
+            if (fill_target > p.capacity) {
+                p.resize(fill_target + std::max<size_t>((size_t)(fill_target * overhead_factor), 1));
+            }
 
             p.count = 0;
-                
+
             // Llenar partición
-            while(global_idx_buffer < total_items && p.count < p.capacity) {
+            while(global_idx_buffer < total_items && p.count < fill_target) {
                 p.set(p.count, buffer[global_idx_buffer]);
                 p.count++;
                 global_idx_buffer++;
-                    
-                //if (p.count >= p.capacity - (p.capacity * overhead_factor / 2)) break;
             }
 
             // Actualizar Router
             if (p.count > 0) p.max_val = p.get(p.count - 1);
-            //else p.max_val = 0;
 
-            // --- CAMBIO CLAVE AQUÍ ---
-            // Sumamos lo que acabamos de meter al contador global
             current_global_offset += p.count;
-            // -------------------------
+            part_fill_idx++;
         }
         while (!parts.empty() && parts.back().count == 0) {
-            parts.pop_back(); 
+            parts.pop_back();
+        }
+        // Actualizar target size del bucket
+        if (!parts.empty()) {
+            bucket_target_size_[width] = (total_items + parts.size() - 1) / parts.size();
         }
     }
+    
 }
+
 
 
 
@@ -307,6 +382,91 @@ void SuccinctArray<T>::insert(T v) {
     uint8_t b = utils::bytes_needed_for_value(v);
     auto &parts = buckets_[b];
 
+    // 1. Router (sin cambios)
+    size_t p_idx = 0;
+    if (!parts.empty()) {
+        auto it = std::lower_bound(parts.begin(), parts.end(), v,
+            [](const Partition<T>& p, T val) { return p.max_val < val; });
+        p_idx = (it != parts.end()) ? std::distance(parts.begin(), it) : parts.size() - 1;
+    } else {
+        // Capacidad inicial razonable para evitar micro-resizing O(N²)
+        size_t init_cap = DEFAULT_PARTITION_SIZE + std::max<size_t>((size_t)(DEFAULT_PARTITION_SIZE * OVERHEAD_FACTOR), 1);
+        parts.emplace_back(init_cap, b);
+        p_idx = 0;
+        bucket_target_size_[b] = DEFAULT_PARTITION_SIZE;
+        size_t prev_offset = 0;
+        for (int prev_b = b - 1; prev_b >= 1; --prev_b) {
+            const auto &prev_parts = buckets_[prev_b];
+            if (!prev_parts.empty()) {
+                const auto &last_p = prev_parts.back();
+                prev_offset = last_p.start_index + last_p.count;
+                break;
+            }
+        }
+        parts[0].start_index = prev_offset;
+    }
+
+    // 2. Gestionar capacidad (scope propio, target no sobrevive fuera de aquí)
+    {
+        Partition<T> &target = parts[p_idx];
+        if (target.is_full()) {
+            size_t extra = (size_t)(target.capacity * OVERHEAD_FACTOR);
+            extra = std::max<size_t>(extra, 4); // Mínimo 4 slots para evitar micro-resizing
+            target.resize(target.capacity + extra);
+        }
+    }
+
+    // 3. Inserción ordenada local
+    {
+        Partition<T> &target = parts[p_idx];
+        size_t i = 0;
+        if (target.count > 0 && v > target.max_val) {
+            i = target.count;
+        } else {
+            while (i < target.count && target.get(i) < v) i++;
+        }
+        target.insert_at(i, v);
+    }
+
+    // 4. Split si la partición superó el umbral (atado a la estrategia, no a un magic number)
+    const size_t K = std::max<size_t>(bucket_target_size_[b], 1);
+
+    if (parts[p_idx].count >= 2 * K) {
+        Partition<T> &target = parts[p_idx];
+        size_t mid = target.count / 2;
+        size_t elements_to_move = target.count - mid;
+        // CÁLCULO SEGURO PARA EL COMPILADOR
+        size_t extra_cap = 0;
+        if (OVERHEAD_FACTOR > 0) {
+            extra_cap = static_cast<size_t>(elements_to_move * OVERHEAD_FACTOR);
+        }
+        size_t new_cap = elements_to_move + std::max<size_t>(extra_cap, 1);
+
+        Partition<T> new_part(new_cap, b);
+
+        for (size_t j = 0; j < elements_to_move; ++j) {
+            new_part.insert_at(j, target.get(mid + j));
+        }
+
+        target.count = mid;
+        target.max_val = (mid > 0) ? target.get(mid - 1) : T{};
+        new_part.max_val = new_part.get(elements_to_move - 1);
+        new_part.start_index = target.start_index + mid;
+
+        // A partir de aquí target y parts[p_idx] pueden estar invalidados por el reallocate
+        parts.insert(parts.begin() + p_idx + 1, std::move(new_part));
+    } else {
+        Partition<T> &target = parts[p_idx];
+        if (target.count > 0) target.max_val = target.get(target.count - 1);
+    }
+
+    update_offsets_from(b, p_idx);
+}
+/*template<typename T>
+void SuccinctArray<T>::insert(T v) {
+    uint8_t b = utils::bytes_needed_for_value(v);
+    auto &parts = buckets_[b];
+
     // 1. Encontrar Partición adecuada (Router)
     // Buscamos la primera partición donde max_val >= v
     size_t p_idx = 0;
@@ -323,7 +483,7 @@ void SuccinctArray<T>::insert(T v) {
         }
         if (!found) p_idx = parts.size() - 1; // Va en la última si es mayor a todos*/
         // Búsqueda binaria sobre max_val de las particiones
-        auto it = std::lower_bound(parts.begin(), parts.end(), v, 
+        /*auto it = std::lower_bound(parts.begin(), parts.end(), v, 
             [](const Partition<T>& p, T val) {
                 return p.max_val < val; 
             });
@@ -363,7 +523,6 @@ void SuccinctArray<T>::insert(T v) {
         if (extra == 0) extra = 1;
         target.resize(target.capacity + extra);
     }
-
     // 3. Inserción Ordenada Local (Insertion Sort usando memmove implícito)
     // Buscar posición dentro de la partición
     size_t i = 0;
@@ -376,13 +535,48 @@ void SuccinctArray<T>::insert(T v) {
             i++;
         }
     }
-
     target.insert_at(i, v);
+    // 4. Lógica de División (Split)
+    const size_t K = 1024; // Define aquí tu K (idealmente una constante de la clase)
+    
+    if (target.count >= 2 * K) {
+        // Crear la nueva partición hermana (heredando la capacidad y el tamaño de byte)
+        Partition<T> new_part(target.capacity, b); 
+        
+        size_t mid = target.count / 2;
+        size_t elements_to_move = target.count - mid;
+
+        // Mover la mitad superior a la nueva partición. 
+        // OPTIMIZACIÓN RECOMENDADA: Implementar un método 'split_from' o usar memmove 
+        // dentro de la clase Partition en lugar de este bucle for.
+        for (size_t j = 0; j < elements_to_move; ++j) {
+            new_part.insert_at(j, target.get(mid + j));
+        }
+
+        // Actualizar metadatos de la partición original (target)
+        target.count = mid;
+        target.max_val = target.get(mid - 1);
+
+        // Actualizar metadatos de la nueva partición
+        new_part.max_val = new_part.get(elements_to_move - 1);
+        new_part.start_index = target.start_index + mid;
+
+        // Insertar la nueva partición en el vector de particiones justo después de la actual.
+        // ¡CUIDADO!: Al hacer 'parts.insert', el vector podría reasignar memoria, 
+        // lo que INVALIDARÁ la referencia 'target'. No debes usar 'target' después de esta línea.
+        parts.insert(parts.begin() + p_idx + 1, std::move(new_part));
+        
+    } else {
+        // Si no hubo split, solo actualizamos el max_val normalmente
+        if (target.count > 0) {
+            target.max_val = target.get(target.count - 1);
+        }
+    }
         
     // Actualizar max_val
     if (target.count > 0) target.max_val = target.get(target.count - 1);
     update_offsets_from(b, p_idx);
-}
+}*/
 
 template<typename T>
 void SuccinctArray<T>::erase_from_partition(uint8_t b, size_t p_idx, size_t local_idx){
@@ -569,25 +763,28 @@ std::ptrdiff_t SuccinctArray<T>::bbsearch(T v) const {
 
 
 template<typename T>
-void SuccinctArray<T>::resize_overhead(double overhead) {
-// Recolectar todos los elementos en un vector temporal
+void SuccinctArray<T>::rebuild(double overhead_factor, double k, PartitionStrategy strategy) 
+{
+    // 2. Extraer elementos
     std::vector<T> all_elements;
-    // Sugerencia: reserva memoria para evitar realojamientos
     all_elements.reserve(this->size()); 
 
-    for (auto &pair : buckets_) {
-        for (auto &p : pair.second) {
+    for (auto &parts : buckets_) {
+        for (auto &p : parts) {
             for (size_t i = 0; i < p.count; ++i) {
-                // Usamos std::move para transferir el valor sin copiarlo
                 all_elements.push_back(std::move(p.get(i)));
             }
         }
     }
-    // Limpiar la estructura actual
-    buckets_.clear();
+    
+    // 3. Limpiar
+    for (auto &parts : buckets_) {
+        parts.clear();
+    }
 
-    // Reconstruir desde el vector con el nuevo overhead
-    *this = SuccinctArray(all_elements, overhead);
+    // 4. Reconstruir usando las variables de configuración de la clase
+    // CUIDADO: En tu código pusiste `overhead` pero deberías usar tus variables de instancia
+    *this = SuccinctArray(all_elements, overhead_factor, k, strategy);
 }
 
 

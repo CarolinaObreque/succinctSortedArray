@@ -14,7 +14,7 @@ Partition<T>::Partition(size_t cap, uint8_t w) : count(0), capacity(cap), width(
 
 
 template <typename T>
-Partition<T>::Partition(const Partition& other) : count(other.count), capacity(other.capacity), width(other.width), max_val(other.max_val) {
+Partition<T>::Partition(const Partition& other) : count(other.count), capacity(other.capacity), width(other.width), start_index(other.start_index), max_val(other.max_val) {
         if (other.data) {
             data = new uint8_t[capacity * width];
             std::memcpy(data, other.data, capacity * width);
@@ -30,6 +30,7 @@ Partition<T>& Partition<T>::operator=(const Partition& other) {
         count = other.count;
         capacity = other.capacity;
         width = other.width;
+        start_index = other.start_index;
         max_val = other.max_val;
         if (other.data) {
             data = new uint8_t[capacity * width];
@@ -44,7 +45,7 @@ Partition<T>& Partition<T>::operator=(const Partition& other) {
 template <typename T>
 Partition<T>::Partition(Partition&& other) noexcept 
         : data(other.data), count(other.count), capacity(other.capacity), 
-        width(other.width), max_val(other.max_val) {
+        width(other.width), start_index(other.start_index), max_val(other.max_val) {
         other.data = nullptr;
         other.count = 0;
         other.capacity = 0;
@@ -58,6 +59,7 @@ Partition<T>& Partition<T>::operator=(Partition&& other) noexcept {
         count = other.count;
         capacity = other.capacity;
         width = other.width;
+        start_index = other.start_index;
         max_val = other.max_val;
                 
         other.data = nullptr;

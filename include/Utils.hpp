@@ -63,6 +63,28 @@ uint8_t bytes_needed_for_value(__uint128_t v)
 }
 #endif
 
+#if SUCCINCT_HAS_BITINT128
+inline uint8_t bytes_needed_for_value(unsigned _BitInt(128) v) {
+    if (v == 0) return 1;
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&v);
+    for (int i = sizeof(v) - 1; i >= 0; --i) {
+        if (bytes[i] != 0) return i + 1;
+    }
+    return 1;
+}
+#endif
+
+#if SUCCINCT_HAS_BITINT256
+inline uint8_t bytes_needed_for_value(unsigned _BitInt(256) v) {
+    if (v == 0) return 1;
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&v);
+    for (int i = sizeof(v) - 1; i >= 0; --i) {
+        if (bytes[i] != 0) return i + 1;
+    }
+    return 1;
+}
+#endif
+
 template<typename T>
 void radixSort(std::vector<T>& arr, uint8_t num_bytes) {
         size_t n = arr.size();
