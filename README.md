@@ -255,7 +255,7 @@ Bucket (size N bytes)
 
 * Search: `O(log√N)`
 * Access: `O(log√N)`
-* Insert/Delete: amortized 
+* Insert/Delete: `O(P)`
 
 ---
 
