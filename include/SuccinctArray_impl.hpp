@@ -22,8 +22,8 @@ SuccinctArray<T>::SuccinctArray(const std::vector<T>& items, double overhead_fac
             size_t total_count = counts[bytes];
             if (total_count == 0) continue;
             
-            size_t num_parts;
-            size_t S;
+            size_t num_parts = 0;
+            size_t S = 0;
             /*if (mode == 1){
                 num_parts =std::max(1UL, (size_t)std::log2(total_count));
 
@@ -162,8 +162,8 @@ SuccinctArray<T>::SuccinctArray(ulong* X, ulong n, uint8_t b, double overhead_fa
         size_t total_count = counts[bytes];
         if (total_count == 0) continue;
 
-        size_t num_parts;
-        size_t S;
+        size_t num_parts = 0;
+        size_t S = 0;
 
         switch (strategy) {
             case PartitionStrategy::SQRT:
@@ -281,7 +281,9 @@ void SuccinctArray<T>::sort(double overhead_factor) {
         if (parts.empty()) continue;
         size_t total_items = 0;
         for(const auto &p : parts) total_items += p.count;
-        buffer.clear(); // 2. Limpiar (mantiene la capacidad si es suficiente)
+        
+        
+        /*buffer.clear(); // 2. Limpiar (mantiene la capacidad si es suficiente)
         if (buffer.capacity() < total_items) {
             buffer.reserve(total_items); // Solo realoca si crece
         }
@@ -289,13 +291,27 @@ void SuccinctArray<T>::sort(double overhead_factor) {
         for(const auto &p : parts) {
 
             for(size_t i = 0; i < p.count; ++i) buffer.push_back(p.get(i));
-        }
+        }*/
 
+        buffer.resize(total_items);
+        // Recolectar
+        T* buf_ptr = buffer.data();
+        for (const auto &p :parts){
+            size_t p_count = p.count;
+            for (size_t i = 0; i < p_count; ++i) {
+                // si p.get() retorna,, usa move si Tpermite
+                *buf_ptr++ = p.get(i);
+            }
+        }
         // B. Ordenar (híbrido: radix para pocos bytes, std::sort para muchos)
-        if (width <= 8)
-            utils::radixSort(buffer, width);
-        else
+        if (total_items <= 256){
             std::sort(buffer.begin(), buffer.end());
+        }
+        else if (width <= 8) {
+            utils::radixSort(buffer, width);
+        }else {
+            utils::radixSortBig(buffer, width);}
+        //    std::sort(buffer.begin(), buffer.end());
 
         // C. Redistribuir en las particiones existentes
         size_t global_idx_buffer = 0;
@@ -311,8 +327,23 @@ void SuccinctArray<T>::sort(double overhead_factor) {
             if (fill_target > p.capacity) {
                 p.resize(fill_target + std::max<size_t>((size_t)(fill_target * overhead_factor), 1));
             }
-
-            p.count = 0;
+            
+            // 2. Llenar partición con for predictivo (Sin chequeo de límites lentos)
+                // Tomamos el bloque directo desde el buffer
+                const T* src_buffer = &buffer[global_idx_buffer];
+                for(size_t i = 0; i < fill_target; ++i) {
+                    p.set(i, std::move(src_buffer[i])); 
+                }
+                
+                p.count = fill_target;
+                
+                if (p.count > 0) p.max_val = p.get(p.count - 1);
+    
+                current_global_offset += p.count;
+                global_idx_buffer += fill_target;
+                part_fill_idx++;
+        }
+            /*p.count = 0;
 
             // Llenar partición
             while(global_idx_buffer < total_items && p.count < fill_target) {
@@ -326,7 +357,7 @@ void SuccinctArray<T>::sort(double overhead_factor) {
 
             current_global_offset += p.count;
             part_fill_idx++;
-        }
+        }*/
         while (!parts.empty() && parts.back().count == 0) {
             parts.pop_back();
         }
@@ -428,7 +459,7 @@ void SuccinctArray<T>::insert(T v) {
         target.insert_at(i, v);
     }
 
-    // 4. Split si la partición superó el umbral (atado a la estrategia, no a un magic number)
+    // 4. Split si la partición superó el umbral 
     const size_t K = std::max<size_t>(bucket_target_size_[b], 1);
 
     if (parts[p_idx].count >= 2 * K) {
@@ -474,16 +505,16 @@ void SuccinctArray<T>::insert(T v) {
         
     if (!parts.empty()) {
         // Busqueda lineal sobre los headers (rápido, son pocos)
-        /*for (; p_idx < parts.size(); ++p_idx) {
+        /for (; p_idx < parts.size(); ++p_idx) {
             // Si v es menor que el max de la partición, o si es la última partición
             if (v <= parts[p_idx].max_val) {
                 found = true;
                 break;
             }
         }
-        if (!found) p_idx = parts.size() - 1; // Va en la última si es mayor a todos*/
+        if (!found) p_idx = parts.size() - 1; // Va en la última si es mayor a todos
         // Búsqueda binaria sobre max_val de las particiones
-        /*auto it = std::lower_bound(parts.begin(), parts.end(), v, 
+        auto it = std::lower_bound(parts.begin(), parts.end(), v, 
             [](const Partition<T>& p, T val) {
                 return p.max_val < val; 
             });
@@ -757,7 +788,7 @@ std::ptrdiff_t SuccinctArray<T>::bbsearch(T v) const {
     // ---------------------------------------------------------
     // OPTIMIZACIÓN 3: Cálculo de Offset O(1)
     // ---------------------------------------------------------
-    // ¡Magia! Ya no hay bucles. Solo una suma simple.
+    // Solo una suma simple.
     return (std::ptrdiff_t)(p.start_index + local_idx);
 }
 

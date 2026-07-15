@@ -48,6 +48,9 @@ template<typename T>
 inline constexpr bool is_supported_type_v =
     is_supported_type<T>::value;
 
+
+    //futuro soporte para unsigned _BitInt(128) y unsigned _BitInt(256)
+/*
 #if SUCCINCT_HAS_BITINT128
 template<>
 struct is_supported_type<unsigned _BitInt(128)> : std::true_type {};
@@ -56,4 +59,4 @@ struct is_supported_type<unsigned _BitInt(128)> : std::true_type {};
 #if SUCCINCT_HAS_BITINT256
 template<>
 struct is_supported_type<unsigned _BitInt(256)> : std::true_type {};
-#endif
+#endif*/

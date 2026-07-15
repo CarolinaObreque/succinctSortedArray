@@ -63,7 +63,9 @@ uint8_t bytes_needed_for_value(__uint128_t v)
 }
 #endif
 
-#if SUCCINCT_HAS_BITINT128
+
+//futura implementación para _BitInt(128) y _BitInt(256) si el compilador lo soporta
+/*#if SUCCINCT_HAS_BITINT128
 inline uint8_t bytes_needed_for_value(unsigned _BitInt(128) v) {
     if (v == 0) return 1;
     const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&v);
@@ -83,7 +85,7 @@ inline uint8_t bytes_needed_for_value(unsigned _BitInt(256) v) {
     }
     return 1;
 }
-#endif
+#endif*/
 
 template<typename T>
 void radixSort(std::vector<T>& arr, uint8_t num_bytes) {
@@ -100,7 +102,7 @@ void radixSort(std::vector<T>& arr, uint8_t num_bytes) {
 
             // A. Contar
             for (size_t i = 0; i < n; ++i) {
-                // Truco de magia: Leemos el byte directamente de la memoria del objeto
+                // Leemos el byte  de la memoria del objeto
                 // Esto evita necesitar el operador >> para structs grandes
                 const uint8_t* obj_bytes = reinterpret_cast<const uint8_t*>(&(*input_ptr)[i]);
                 count[obj_bytes[byte_idx]]++;
@@ -127,6 +129,79 @@ void radixSort(std::vector<T>& arr, uint8_t num_bytes) {
         // Si los datos quedaron en el buffer auxiliar, moverlos al original
         if (input_ptr != &arr) {
             arr = *input_ptr; // Move assignment (rápido)
+        }
+    }
+
+template<typename T>
+    void radixSortBig(std::vector<T>& arr, uint8_t num_bytes) {
+        size_t n = arr.size();
+        if (n <= 1) return;
+    
+        std::vector<T> output(n);
+        std::vector<T>* input_ptr = &arr;
+        std::vector<T>* output_ptr = &output;
+    
+        uint8_t num_passes_16 = num_bytes / 2;
+        bool has_odd_byte = (num_bytes % 2 != 0);
+    
+        // 1. PASADAS GRANDES DE 16 BITS (2 bytes a la vez)
+        for (uint8_t pass = 0; pass < num_passes_16; ++pass) {
+            size_t count[65536] = {0}; // Bucket grande para 16 bits
+    
+            // A. Contar
+            for (size_t i = 0; i < n; ++i) {
+                const uint8_t* obj_bytes = reinterpret_cast<const uint8_t*>(&(*input_ptr)[i]);
+                // Truco: Leer 2 bytes juntos (uint16_t)
+                uint16_t val = *reinterpret_cast<const uint16_t*>(obj_bytes + pass * 2);
+                count[val]++;
+            }
+    
+            // B. Acumular
+            for (int i = 1; i < 65536; ++i) {
+                count[i] += count[i - 1];
+            }
+    
+            // C. Ordenar
+            for (int i = (int)n - 1; i >= 0; --i) {
+                const uint8_t* obj_bytes = reinterpret_cast<const uint8_t*>(&(*input_ptr)[i]);
+                uint16_t val = *reinterpret_cast<const uint16_t*>(obj_bytes + pass * 2);
+                
+                (*output_ptr)[count[val] - 1] = std::move((*input_ptr)[i]);
+                count[val]--;
+            }
+    
+            std::swap(input_ptr, output_ptr);
+        }
+    
+        // 2. PASADA FINAL DE 8 BITS (Solo se activa si num_bytes es impar, ej. 31)
+        if (has_odd_byte) {
+            size_t count[256] = {0};
+            uint8_t last_byte_idx = num_bytes - 1; // El índice del último byte (ej. el byte 30 de 31)
+    
+            for (size_t i = 0; i < n; ++i) {
+                const uint8_t* obj_bytes = reinterpret_cast<const uint8_t*>(&(*input_ptr)[i]);
+                uint8_t val = obj_bytes[last_byte_idx];
+                count[val]++;
+            }
+    
+            for (int i = 1; i < 256; ++i) {
+                count[i] += count[i - 1];
+            }
+    
+            for (int i = (int)n - 1; i >= 0; --i) {
+                const uint8_t* obj_bytes = reinterpret_cast<const uint8_t*>(&(*input_ptr)[i]);
+                uint8_t val = obj_bytes[last_byte_idx];
+                
+                (*output_ptr)[count[val] - 1] = std::move((*input_ptr)[i]);
+                count[val]--;
+            }
+
+            std::swap(input_ptr, output_ptr);
+        }
+
+        // Si los datos terminaron en el vector auxiliar, los movemos al principal
+        if (input_ptr != &arr) {
+            arr = std::move(*input_ptr);
         }
     }
 
